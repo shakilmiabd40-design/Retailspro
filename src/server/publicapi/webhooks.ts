@@ -48,7 +48,13 @@ export function orderEvents(prev: Order | undefined | null, next: Order): Domain
   if (!prev) return [{ type: "order.created", data: { order: after } }];
   const before = toApiOrder(prev);
   const changed = changedKeys(before, after, ["timeline", "updated_at"]);
-  if (prev.status !== next.status) return [{ type: "order.status_changed", data: { previous_status: prev.status, changed_fields: changed, order: after } }];
+  if (prev.status !== next.status) {
+    const data: Record<string, unknown> = { previous_status: prev.status, changed_fields: changed, order: after };
+    // The storefront calls this "confirm". Keep the documented RetailsPro status untouched and give
+    // the website an explicit target status it can use without guessing our internal status names.
+    if (prev.status === "pending" && next.status === "processing") data.website_status = "confirm";
+    return [{ type: "order.status_changed", data }];
+  }
   if (changed.length) return [{ type: "order.updated", data: { changed_fields: changed, order: after } }];
   return [];
 }

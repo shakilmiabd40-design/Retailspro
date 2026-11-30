@@ -278,6 +278,22 @@ The shop owner registers **your endpoint URL** in *Settings → Integrations & A
 `order` and `product` objects have exactly the same shape as in the REST API.
 Orders/products created or changed by *staff in the dashboard* also fire events — that's how the website learns about everything.
 
+**Pending → Processing.** When RetailsPro moves an order from `pending` to `processing`, `order.status_changed` also includes `data.website_status: "confirm"`. Set the website's order to `confirm` when you see it. RetailsPro's own `order.status` stays `processing` — do not change how the other statuses are handled.
+
+```json
+{
+  "type": "order.status_changed",
+  "data": {
+    "previous_status": "pending",
+    "changed_fields": ["status"],
+    "website_status": "confirm",
+    "order": { "order_number": "ORD-10245", "external_id": "W-1001", "status": "processing" }
+  }
+}
+```
+
+The field is only present for that transition. For every other status change, keep mapping `order.status` as before.
+
 ### 5.2 Request format
 
 ```http
@@ -350,8 +366,8 @@ Deno.serve(async (req) => {
 
 ```php
 $raw = file_get_contents('php://input');
-$ts  = $_SERVER['HTTP_X_RETAILPRO_TIMESTAMP'] ?? '';
-$sig = $_SERVER['HTTP_X_RETAILPRO_SIGNATURE'] ?? '';
+$ts  = $_SERVER['HTTP_X_INVENTORYPRO_TIMESTAMP'] ?? '';
+$sig = $_SERVER['HTTP_X_INVENTORYPRO_SIGNATURE'] ?? '';
 $expected = 'sha256=' . hash_hmac('sha256', $ts . '.' . $raw, getenv('RETAILPRO_WEBHOOK_SECRET'));
 if (abs(time() - (int)$ts) > 300 || !hash_equals($expected, $sig)) { http_response_code(401); exit; }
 $event = json_decode($raw, true);
@@ -379,7 +395,7 @@ def verify(raw: bytes, ts: str, sig: str, secret: str) -> bool:
 
 | Event | Suggested handling |
 | --- | --- |
-| `order.status_changed` / `order.updated` | Find the order by `order.external_id`; update its status, `courier.company`, `courier.tracking_id`; email/SMS the customer ("On the way — tracking PT123456"). |
+| `order.status_changed` / `order.updated` | Find the order by `order.external_id`; update its status, `courier.company`, `courier.tracking_id`; email/SMS the customer ("On the way — tracking PT123456"). If `data.website_status` is present, use it as the website's status (`confirm` when RetailsPro moves Pending → Processing) instead of copying `order.status`. |
 | `order.created` | Optional. Orders you placed come back too (`external_id` is yours) — ignore ones you already know. Orders with an unknown `external_id` were made by staff; ignore them unless you want them in the site's history. |
 | `stock.updated` | For each entry in `variants[]` set the website's stock for that SKU to `available`. Hide "Add to cart"/show "Sold out" when 0. |
 | `product.created` / `product.updated` / `product.deleted` | Create/update/unpublish the product in the website catalogue (name, price, image, variants). |
@@ -442,3 +458,5 @@ export const cancelOrder = (ref: string, reason: string) => rp<{ data: any }>(`/
 * **2026-11-09** — failed `POST /orders` ingestion is recorded in the dashboard's Sync Health queue with the calling
   API key. A staff retry reuses that key identity, so the created order keeps its channel and remains idempotent by
   `external_id`. Validation errors still require a corrected request; retry is for transient failures.
+* **2026-11-30** — `order.status_changed` includes `data.website_status: "confirm"` when an order moves from
+  `pending` to `processing`. This is additive: `order.status` remains `processing` and every other event is unchanged.

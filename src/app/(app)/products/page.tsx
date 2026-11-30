@@ -410,6 +410,7 @@ export default function ProductsListPage() {
                 <th className="w-10 px-4 py-3">
                   <input type="checkbox" checked={allOnPageSelected} onChange={toggleAllOnPage} className="h-4 w-4" />
                 </th>
+                <th className="w-12 px-2 py-3 font-medium">SL</th>
                 <th className="px-2 py-3 font-medium">Product</th>
                 <th className="px-2 py-3 font-medium">SKU</th>
                 <th className="px-2 py-3 font-medium">Category</th>
@@ -422,7 +423,7 @@ export default function ProductsListPage() {
               </tr>
             </thead>
             <tbody>
-              {pageItems.map((p) => {
+              {pageItems.map((p, index) => {
                 const stock = totalStock(p);
                 const status = productStockStatus(p);
                 return (
@@ -434,6 +435,9 @@ export default function ProductsListPage() {
                         onChange={() => toggleOne(p.id)}
                         className="h-4 w-4"
                       />
+                    </td>
+                    <td className="px-2 py-3 text-[12px] tabular-nums" style={{ color: "var(--text-faint)" }}>
+                      {(currentPage - 1) * pageSize + index + 1}
                     </td>
                     <td className="px-2 py-3">
                       <Link href={`/products/${p.id}`} className="flex items-center gap-3">

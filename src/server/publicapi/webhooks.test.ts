@@ -91,6 +91,21 @@ test("order webhooks send the documented status values (cancelled, partial_deliv
   }
 });
 
+test("pending → processing tells the website to move the order to confirm", () => {
+  const events = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].type, "order.status_changed");
+  assert.equal(events[0].data.previous_status, "pending");
+  assert.equal((events[0].data.order as { status: string }).status, "processing");
+  assert.equal(events[0].data.website_status, "confirm");
+
+  // No other transition gets the website-only status, so handlers keep using order.status there.
+  for (const [from, to] of [["pending", "cancelled"], ["processing", "in_transit"], ["in_transit", "delivered"]] as const) {
+    const other = orderEvents(order({ status: from }), order({ status: to }));
+    assert.equal("website_status" in other[0].data, false, `${from} → ${to}`);
+  }
+});
+
 test("in production validateWebhookUrl requires https and a public address", () => {
   withNodeEnv("production", () => {
     assert.equal(validateWebhookUrl("https://example.com/hook").protocol, "https:");

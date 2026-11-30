@@ -620,6 +620,7 @@ function OrdersPageInner() {
                     className="accent-[var(--brand)]"
                   />
                 </th>
+                <th className="w-12 px-3 py-3 font-medium">SL</th>
                 <th className="px-3 py-3 font-medium">Order</th>
                 <th className="px-3 py-3 font-medium">Customer</th>
                 <th className="px-3 py-3 font-medium">Items</th>
@@ -634,7 +635,7 @@ function OrdersPageInner() {
               </tr>
             </thead>
             <tbody>
-              {pageItems.map((o) => {
+              {pageItems.map((o, index) => {
                 const sRow = getRow(o.id);
                 // No settlement row → the order isn't tracked. It is still "settled" when the order
                 // itself says so, and nothing is outstanding when the courier owes nothing for it.
@@ -655,6 +656,9 @@ function OrdersPageInner() {
                         className="accent-[var(--brand)] disabled:opacity-30"
                       />
                     </td>
+                  <td className="px-3 py-3 text-[12px] tabular-nums" style={{ color: "var(--text-faint)" }}>
+                    {(currentPage - 1) * pageSize + index + 1}
+                  </td>
                   <td className="px-3 py-3">
                     <Link href={`/orders/${o.id}`} className="text-[13px] font-medium hover:underline" style={{ color: "var(--text)" }}>
                       #{o.orderNumber}
