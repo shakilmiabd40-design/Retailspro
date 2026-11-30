@@ -256,7 +256,7 @@ Allowed only while the order is `pending` or `processing` (before the parcel rea
 
 Normal path: `pending → processing → in_transit → delivered | partial_delivered | refuse_return`. `cancelled` branches off `pending`/`processing` only. Final states: `delivered`, `partial_delivered`, `refuse_return`, `cancelled`.
 
-These are the **internal** values returned by the REST API. Outgoing webhooks translate two of them for the website's `pending → confirm → processing` flow — see §5.1.
+These are the **internal** values returned by the REST API. Outgoing webhooks translate one of them (`processing` → `confirm`) for the website — see §5.1.
 
 ---
 
@@ -280,16 +280,15 @@ The shop owner registers **your endpoint URL** in *Settings → Integrations & A
 `order` and `product` objects have exactly the same shape as in the REST API.
 Orders/products created or changed by *staff in the dashboard* also fire events — that's how the website learns about everything.
 
-**Website status mapping (webhooks only).** Your website's flow is `pending → confirm → processing`; Inventory Pro uses different internal names. Every outgoing order payload (`order.created`, `order.status_changed`, `order.updated`) translates these two statuses, so your handler can copy `order.status` directly:
+**Website status mapping (webhooks only).** Your website calls the "being packed" stage `confirm`, then uses `in_transit` as-is when the parcel is dispatched. Every outgoing order payload (`order.created`, `order.status_changed`, `order.updated`) translates just that one status, so your handler can copy `order.status` directly:
 
 | Inventory Pro status | `order.status` in webhook | Website status |
 | --- | --- | --- |
 | `pending` | `pending` | `pending` |
 | `processing` | `confirm` | `confirm` |
-| `in_transit` | `processing` | `processing` |
-| `delivered`, `partial_delivered`, `refuse_return`, `cancelled` | unchanged | same value |
+| `in_transit`, `delivered`, `partial_delivered`, `refuse_return`, `cancelled` | unchanged | same value |
 
-`data.previous_status` stays the **internal** Inventory Pro value (`pending`, `processing`, `in_transit`, …) so staff can trace the real transition — do not compare it with the translated `order.status`. For backwards compatibility, `pending → processing` also includes `data.website_status: "confirm"`; either field is safe to use. REST API responses (§4) are **not** translated and keep the internal values.
+So the website follows `pending → confirm → in_transit → delivered`. `data.previous_status` stays the **internal** Inventory Pro value (`pending`, `processing`, `in_transit`, …) so staff can trace the real transition — do not compare it with the translated `order.status`. For backwards compatibility, `pending → processing` also includes `data.website_status: "confirm"`; either field is safe to use. REST API responses (§4) are **not** translated and keep the internal values.
 
 ```json
 {
@@ -322,13 +321,13 @@ X-InventoryPro-Signature: sha256=3c1f…e9
   "data": {
     "previous_status": "processing",
     "changed_fields": ["status", "courier"],
-    "order": { "order_number": "ORD-10245", "external_id": "W-1001", "status": "processing",
+    "order": { "order_number": "ORD-10245", "external_id": "W-1001", "status": "in_transit",
                "courier": { "company": "Pathao", "tracking_id": "PT123456", "dispatch_date": "2026-09-24" }, "…": "…" }
   }
 }
 ```
 
-Here the parcel was handed to the courier (internal `in_transit`), so the website receives `status: "processing"` together with the tracking id. `previous_status` remains the internal `processing` value.
+Here the parcel was handed to the courier, so both systems call this `in_transit` and the website moves from `confirm` to `in_transit` with the tracking id. `previous_status` remains the internal `processing` value.
 
 ### 5.3 Verify the signature (do this!)
 
@@ -406,7 +405,7 @@ def verify(raw: bytes, ts: str, sig: str, secret: str) -> bool:
 
 | Event | Suggested handling |
 | --- | --- |
-| `order.status_changed` / `order.updated` | Find the order by `order.external_id`; set the website's status directly from `order.status` (already translated: `confirm` for Inventory Pro Processing, `processing` for In Transit), update `courier.company` / `courier.tracking_id`; email/SMS the customer ("On the way — tracking PT123456"). Ignore `previous_status` — it is the internal Inventory Pro value. |
+| `order.status_changed` / `order.updated` | Find the order by `order.external_id`; set the website's status directly from `order.status` (already translated: `confirm` for Inventory Pro Processing; In Transit stays `in_transit`), update `courier.company` / `courier.tracking_id`; email/SMS the customer ("On the way — tracking PT123456"). Ignore `previous_status` — it is the internal Inventory Pro value. |
 | `order.created` | Optional. Orders you placed come back too (`external_id` is yours) — ignore ones you already know. Orders with an unknown `external_id` were made by staff; ignore them unless you want them in the site's history. |
 | `stock.updated` | For each entry in `variants[]` set the website's stock for that SKU to `available`. Hide "Add to cart"/show "Sold out" when 0. |
 | `product.created` / `product.updated` / `product.deleted` | Create/update/unpublish the product in the website catalogue (name, price, image, variants). |
@@ -460,7 +459,7 @@ export const cancelOrder = (ref: string, reason: string) => rp<{ data: any }>(`/
 - [ ] Place a test order → it appears in Inventory Pro with status Pending, stock reserved.
 - [ ] Re-send the same `external_id` → no second order (`duplicate: true`).
 - [ ] Try to order more than available → `409 insufficient_stock` handled nicely.
-- [ ] In Inventory Pro move the test order to Processing → In Transit (with tracking) → Delivered; website status follows Pending → Confirm → Processing → Delivered.
+- [ ] In Inventory Pro move the test order to Processing → In Transit (with tracking) → Delivered; website status follows Pending → Confirm → In Transit → Delivered.
 - [ ] Cancel a pending test order from the website → stock is released.
 
 ## 8. Changelog
@@ -470,7 +469,8 @@ export const cancelOrder = (ref: string, reason: string) => rp<{ data: any }>(`/
   API key. A staff retry reuses that key identity, so the created order keeps its channel and remains idempotent by
   `external_id`. Validation errors still require a corrected request; retry is for transient failures.
 * **2026-11-30** — First, `order.status_changed` gained `data.website_status: "confirm"` for `pending → processing`.
-  Then outgoing order webhooks were changed to translate Inventory Pro `processing` → `confirm` and
-  `in_transit` → `processing` in `order.status`, so the website's `pending → confirm → processing` flow works
-  by copying `order.status`. `website_status` is still sent for `pending → processing` for older integrations.
-  `previous_status`, internal statuses, accounting, and REST API responses are unchanged.
+  Then outgoing order webhooks were changed to translate Inventory Pro `processing` → `confirm` in
+  `order.status`, so the website's `pending → confirm → in_transit` flow works by copying `order.status`.
+  All other statuses, including `in_transit`, keep their Inventory Pro names. `website_status` is still sent
+  for `pending → processing` for older integrations. `previous_status`, internal statuses, accounting, and
+  REST API responses are unchanged.

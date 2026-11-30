@@ -92,7 +92,7 @@ test("order webhooks keep terminal statuses unchanged (cancelled, partial_delive
   }
 });
 
-test("webhooks map RetailsPro processing → confirm and in_transit → processing for the website", () => {
+test("webhooks map only RetailsPro processing → confirm for the website", () => {
   const toProcessing = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
   assert.equal(toProcessing.length, 1);
   assert.equal(toProcessing[0].type, "order.status_changed");
@@ -100,10 +100,11 @@ test("webhooks map RetailsPro processing → confirm and in_transit → processi
   assert.equal((toProcessing[0].data.order as { status: string }).status, "confirm");
   assert.equal(toProcessing[0].data.website_status, "confirm"); // kept for integrations already reading it
 
+  // Dispatch keeps its own name on the website: confirm → in_transit.
   const toInTransit = orderEvents(order({ status: "processing" }), order({ status: "in_transit" }));
   assert.equal(toInTransit.length, 1);
   assert.equal(toInTransit[0].data.previous_status, "processing");
-  assert.equal((toInTransit[0].data.order as { status: string }).status, "processing");
+  assert.equal((toInTransit[0].data.order as { status: string }).status, "in_transit");
   assert.equal("website_status" in toInTransit[0].data, false);
 
   // Every other transition keeps its status unchanged.

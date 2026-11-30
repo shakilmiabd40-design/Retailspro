@@ -44,13 +44,12 @@ const changedKeys = (a: Record<string, unknown>, b: Record<string, unknown>, ign
   Object.keys(b).filter((k) => !ignore.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 
 /**
- * The storefront's flow is pending → confirm → processing, while RetailsPro uses
- * pending → processing → in_transit. Translate ONLY the outward webhook payload:
- * internal statuses, accounting, and REST API responses keep their RetailsPro names.
+ * The storefront calls RetailsPro's "processing" stage "confirm"; after that it keeps
+ * "in_transit" as-is. Translate ONLY that outward webhook status — internal statuses,
+ * accounting, and REST API responses keep their RetailsPro names.
  */
 const WEBSITE_ORDER_STATUS: Partial<Record<OrderStatus, string>> = {
   processing: "confirm",
-  in_transit: "processing",
 };
 
 const toWebhookOrder = (order: ApiOrder) => ({
