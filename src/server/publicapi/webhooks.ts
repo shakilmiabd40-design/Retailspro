@@ -6,9 +6,9 @@ import type { PoolClient } from "pg";
 import { query } from "../db";
 import { getShopName } from "../shop";
 import { ApiError } from "../http";
-import type { Order } from "@/lib/orders/types";
+import type { Order, OrderStatus } from "@/lib/orders/types";
 import type { Product } from "@/lib/products/types";
-import { toApiOrder, toApiProduct } from "./serialize";
+import { toApiOrder, toApiProduct, type ApiOrder } from "./serialize";
 import { API_VERSION } from "./http";
 
 /**
@@ -43,15 +43,30 @@ export interface DomainEvent {
 const changedKeys = (a: Record<string, unknown>, b: Record<string, unknown>, ignore: string[]) =>
   Object.keys(b).filter((k) => !ignore.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 
+/**
+ * The storefront's flow is pending → confirm → processing, while RetailsPro uses
+ * pending → processing → in_transit. Translate ONLY the outward webhook payload:
+ * internal statuses, accounting, and REST API responses keep their RetailsPro names.
+ */
+const WEBSITE_ORDER_STATUS: Partial<Record<OrderStatus, string>> = {
+  processing: "confirm",
+  in_transit: "processing",
+};
+
+const toWebhookOrder = (order: ApiOrder) => ({
+  ...order,
+  status: WEBSITE_ORDER_STATUS[order.status] ?? order.status,
+});
+
 export function orderEvents(prev: Order | undefined | null, next: Order): DomainEvent[] {
-  const after = toApiOrder(next);
+  const after = toWebhookOrder(toApiOrder(next));
   if (!prev) return [{ type: "order.created", data: { order: after } }];
-  const before = toApiOrder(prev);
-  const changed = changedKeys(before, after, ["timeline", "updated_at"]);
+  const before = toWebhookOrder(toApiOrder(prev));
+  const changed = changedKeys(before as Record<string, unknown>, after as Record<string, unknown>, ["timeline", "updated_at"]);
   if (prev.status !== next.status) {
+    // previous_status stays internal so staff can trace the real RetailsPro transition; the website
+    // uses order.status. website_status is kept for integrations that already read the additive field.
     const data: Record<string, unknown> = { previous_status: prev.status, changed_fields: changed, order: after };
-    // The storefront calls this "confirm". Keep the documented RetailsPro status untouched and give
-    // the website an explicit target status it can use without guessing our internal status names.
     if (prev.status === "pending" && next.status === "processing") data.website_status = "confirm";
     return [{ type: "order.status_changed", data }];
   }

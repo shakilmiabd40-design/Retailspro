@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { sign, isEventType, validateWebhookUrl, orderEvents, EVENT_TYPES } from "./webhooks";
+import { toApiOrder } from "./serialize";
 import type { Order } from "@/lib/orders/types";
 
 /** NODE_ENV is typed read-only, but the SSRF guard branches on it, so tests need to flip it. */
@@ -81,7 +82,7 @@ const order = (overrides: Partial<Order>): Order =>
     ...overrides,
   }) as Order;
 
-test("order webhooks send the documented status values (cancelled, partial_delivered, refuse_return)", () => {
+test("order webhooks keep terminal statuses unchanged (cancelled, partial_delivered, refuse_return)", () => {
   for (const status of ["cancelled", "partial_delivered", "refuse_return"] as const) {
     const events = orderEvents(order({ status: "pending" }), order({ status }));
     assert.equal(events.length, 1);
@@ -91,19 +92,40 @@ test("order webhooks send the documented status values (cancelled, partial_deliv
   }
 });
 
-test("pending → processing tells the website to move the order to confirm", () => {
-  const events = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
-  assert.equal(events.length, 1);
-  assert.equal(events[0].type, "order.status_changed");
-  assert.equal(events[0].data.previous_status, "pending");
-  assert.equal((events[0].data.order as { status: string }).status, "processing");
-  assert.equal(events[0].data.website_status, "confirm");
+test("webhooks map RetailsPro processing → confirm and in_transit → processing for the website", () => {
+  const toProcessing = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
+  assert.equal(toProcessing.length, 1);
+  assert.equal(toProcessing[0].type, "order.status_changed");
+  assert.equal(toProcessing[0].data.previous_status, "pending"); // internal value, for staff tracing
+  assert.equal((toProcessing[0].data.order as { status: string }).status, "confirm");
+  assert.equal(toProcessing[0].data.website_status, "confirm"); // kept for integrations already reading it
 
-  // No other transition gets the website-only status, so handlers keep using order.status there.
-  for (const [from, to] of [["pending", "cancelled"], ["processing", "in_transit"], ["in_transit", "delivered"]] as const) {
+  const toInTransit = orderEvents(order({ status: "processing" }), order({ status: "in_transit" }));
+  assert.equal(toInTransit.length, 1);
+  assert.equal(toInTransit[0].data.previous_status, "processing");
+  assert.equal((toInTransit[0].data.order as { status: string }).status, "processing");
+  assert.equal("website_status" in toInTransit[0].data, false);
+
+  // Every other transition keeps its status unchanged.
+  for (const [from, to] of [["pending", "cancelled"], ["in_transit", "delivered"], ["processing", "partial_delivered"]] as const) {
     const other = orderEvents(order({ status: from }), order({ status: to }));
+    assert.equal((other[0].data.order as { status: string }).status, to, `${from} → ${to}`);
     assert.equal("website_status" in other[0].data, false, `${from} → ${to}`);
   }
+});
+
+test("webhook mapping leaves internal statuses and REST serialization untouched", () => {
+  const processing = order({ status: "processing" });
+  const inTransit = order({ status: "in_transit" });
+  assert.equal(processing.status, "processing");
+  assert.equal(inTransit.status, "in_transit");
+  assert.equal(toApiOrder(processing).status, "processing");
+  assert.equal(toApiOrder(inTransit).status, "in_transit");
+
+  // New orders use the same mapping, so every outward order payload is consistent.
+  const created = orderEvents(undefined, processing);
+  assert.equal(created[0].type, "order.created");
+  assert.equal((created[0].data.order as { status: string }).status, "confirm");
 });
 
 test("in production validateWebhookUrl requires https and a public address", () => {
