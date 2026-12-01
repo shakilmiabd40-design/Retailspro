@@ -22,6 +22,7 @@ import {
   collectedAmount,
   courierLoss,
   courierProfit,
+  customerPayment,
   expectedCod,
   formatOrderDate,
   isFinalStatus,
@@ -73,6 +74,8 @@ export default function OrderDetailsPage() {
       </div>
     );
   }
+
+  const payment = customerPayment(order);
 
   function handlePrintInvoice() {
     if (!order) return;
@@ -388,6 +391,70 @@ export default function OrderDetailsPage() {
             )}
           </section>
 
+          {/* Customer Payment */}
+          {order.status !== "cancelled" && order.status !== "refuse_return" && (
+            <section className="card p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <p className="text-[14px] font-semibold" style={{ color: "var(--text)" }}>Customer Payment</p>
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                    style={{
+                      background: payment.state === "paid" ? "var(--green-soft)" : payment.state === "partial" ? "var(--brand-soft)" : "var(--surface-2)",
+                      color: payment.state === "paid" ? "var(--green)" : payment.state === "partial" ? "var(--brand-strong)" : "var(--text-muted)",
+                    }}
+                  >
+                    {payment.state === "paid" ? "Paid in full" : payment.state === "partial" ? "Partially paid" : "Unpaid"}
+                  </span>
+                </div>
+                {!paidOpen && (
+                  <button
+                    onClick={() => { setCustomerPaid(payment.paid); setPaidOpen(true); }}
+                    className="focus-ring rounded-lg border px-3 py-1.5 text-[12.5px] font-medium"
+                    style={{ borderColor: "var(--border)", color: "var(--text)" }}
+                  >
+                    Record payment
+                  </button>
+                )}
+              </div>
+              {paidOpen && (
+                <div className="mb-4 flex flex-wrap items-end gap-2">
+                  <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-muted)" }}>
+                    Amount received (৳)
+                    <input type="number" min={0} step="0.01" value={customerPaid} onChange={(e) => setCustomerPaid(Number(e.target.value))} className="w-48 rounded-lg border px-3 py-2 text-[13px]" style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
+                  </label>
+                  <button
+                    onClick={() => setCustomerPaid(payment.expected)}
+                    className="focus-ring rounded-xl border px-3 py-2 text-[12.5px] font-medium"
+                    style={{ borderColor: "var(--border)", color: "var(--text)" }}
+                  >
+                    Full ({formatTaka(payment.expected, 2)})
+                  </button>
+                  <button
+                    onClick={() => {
+                      const result = updateCustomerPaid(order.id, customerPaid);
+                      if (!result.ok) showToast(result.error, "error");
+                      else { showToast("Customer payment updated"); setPaidOpen(false); }
+                    }}
+                    className="focus-ring rounded-xl px-3.5 py-2 text-[13px] font-semibold text-white"
+                    style={{ background: "var(--brand)" }}
+                  >
+                    Save Payment
+                  </button>
+                  <button onClick={() => setPaidOpen(false)} className="focus-ring rounded-xl border px-3.5 py-2 text-[13px] font-medium" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>Cancel</button>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-3">
+                <Info label="Expected COD" value={formatTaka(payment.expected, 2)} />
+                <Info label="Paid / collected" value={formatTaka(payment.paid, 2)} accent={payment.paid > 0 ? "var(--green)" : undefined} />
+                <Info label="Due" value={formatTaka(payment.due, 2)} accent={payment.due > 0 ? "var(--red)" : undefined} />
+              </div>
+              <p className="mt-2 text-[12px]" style={{ color: "var(--text-faint)" }}>
+                Record the amount the customer has actually paid. Due = Expected COD − recorded payment. Reports and accounts keep their existing formulas.
+              </p>
+            </section>
+          )}
+
           {/* Delivery Result */}
           {(order.status === "delivered" || order.status === "partial_delivered" || order.status === "refuse_return") && (
             <section className="card p-5">
@@ -398,32 +465,7 @@ export default function OrderDetailsPage() {
                     {syncingCourier ? "Syncing COD…" : "Sync COD from Steadfast"}
                   </button>
                 )}
-                {(order.status === "delivered" || order.status === "partial_delivered") && !paidOpen && (
-                  <button
-                    onClick={() => { setCustomerPaid(order.delivery.customerPaid); setPaidOpen(true); }}
-                    className="focus-ring rounded-lg border px-3 py-1.5 text-[12.5px] font-medium"
-                    style={{ borderColor: "var(--border)", color: "var(--text)" }}
-                  >Update Customer Paid</button>
-                )}
               </div>
-              {paidOpen && (
-                <div className="mb-4 flex flex-wrap items-end gap-2">
-                  <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-muted)" }}>
-                    Customer Paid / COD received (৳)
-                    <input type="number" min={0} step="0.01" value={customerPaid} onChange={(e) => setCustomerPaid(Number(e.target.value))} className="w-48 rounded-lg border px-3 py-2 text-[13px]" style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
-                  </label>
-                  <button
-                    onClick={() => {
-                      const result = updateCustomerPaid(order.id, customerPaid);
-                      if (!result.ok) showToast(result.error, "error");
-                      else { showToast("Customer Paid updated"); setPaidOpen(false); }
-                    }}
-                    className="focus-ring rounded-xl px-3.5 py-2 text-[13px] font-semibold text-white"
-                    style={{ background: "var(--brand)" }}
-                  >Save Amount</button>
-                  <button onClick={() => setPaidOpen(false)} className="focus-ring rounded-xl border px-3.5 py-2 text-[13px] font-medium" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>Cancel</button>
-                </div>
-              )}
               <div className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-2">
                 <Info label="Delivery Status" value={ORDER_STATUS_LABELS[order.status]} />
                 <Info label="Customer Paid" value={formatTaka(order.exchange ? collectedAmount(order) : order.delivery.customerPaid, 2)} />

@@ -170,6 +170,22 @@ export function collectedAmount(order: Order): number {
   return 0;
 }
 
+export type CustomerPaymentState = "unpaid" | "partial" | "paid";
+
+/**
+ * Display-only payment position for a delivery order. Uses the amount actually recorded on the order,
+ * not the legacy "delivered with 0 means collected in full" fallback in collectedAmount(). No
+ * accounting, settlement or report formula reads this helper — it never changes a stored balance.
+ */
+export function customerPayment(order: Order): { expected: number; paid: number; due: number; state: CustomerPaymentState } {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const expected = Math.max(0, round(expectedCod(order)));
+  const paid = Math.max(0, round(order.delivery?.customerPaid ?? 0));
+  const due = Math.max(0, round(expected - paid));
+  const state: CustomerPaymentState = paid <= 0 ? "unpaid" : due <= 0 ? "paid" : "partial";
+  return { expected, paid, due, state };
+}
+
 /** Courier Cost counted toward the business — 0 for Cancelled (never shipped). */
 export function courierCostForSummary(order: Order): number {
   if (order.status === "cancelled") return 0;

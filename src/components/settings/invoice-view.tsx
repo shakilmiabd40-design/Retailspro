@@ -2,7 +2,7 @@
 
 import type { Order } from "@/lib/orders/types";
 import type { CompanySettings, InvoiceSettings } from "@/lib/settings/types";
-import { collectedAmount, expectedCod, productSubtotal, totalDiscount } from "@/lib/orders/utils";
+import { customerPayment, expectedCod, productSubtotal, totalDiscount } from "@/lib/orders/utils";
 import { formatTaka } from "@/lib/products/utils";
 import { formatDate } from "@/lib/settings/runtime";
 
@@ -13,7 +13,7 @@ export function InvoiceView({ order, company, invoice, paper }: { order: Order; 
   const t = invoice.template;
   const subtotal = productSubtotal(order);
   const discount = totalDiscount(order);
-  const paid = collectedAmount(order);
+  const payment = customerPayment(order);
   const muted = "#5b6270";
   const line = "#e3e5ea";
 
@@ -106,11 +106,19 @@ export function InvoiceView({ order, company, invoice, paper }: { order: Order; 
           <span>Total (COD)</span>
           <span>{formatTaka(expectedCod(order))}</span>
         </div>
-        {t.showPaidAmount && paid > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", color: muted }}>
-            <span>Paid / collected</span>
-            <span style={{ color: "#14161b" }}>{formatTaka(paid)}</span>
-          </div>
+        {t.showPaidAmount && order.status !== "cancelled" && order.status !== "refuse_return" && (payment.paid > 0 || payment.due > 0) && (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", color: muted }}>
+              <span>Paid / collected</span>
+              <span style={{ color: "#14161b" }}>{formatTaka(payment.paid)}</span>
+            </div>
+            {payment.due > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", color: muted }}>
+                <span>Due</span>
+                <span style={{ color: "#14161b" }}>{formatTaka(payment.due)}</span>
+              </div>
+            )}
+          </>
         )}
       </div>
 

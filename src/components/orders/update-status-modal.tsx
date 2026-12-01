@@ -83,7 +83,9 @@ export function UpdateStatusModal({
     // staff can still edit it here if the courier actually billed a different amount.
     setForwardCost(order.courier.forwardCost || order.deliveryCharge || 0);
     setOutcome("delivered");
-    setCustomerPaid(expectedCod(order));
+    // Keep an advance/partial payment already recorded on the order instead of overwriting it.
+    const recordedPaid = order.delivery?.customerPaid ?? 0;
+    setCustomerPaid(recordedPaid > 0 ? recordedPaid : expectedCod(order));
     setForwardCharge(order.courier.forwardCost || 0);
     setDeliveryDate(today);
     // New deliveries default to Pending: the courier pays out later, so the order is not settled
@@ -101,7 +103,8 @@ export function UpdateStatusModal({
     setOutcome(next);
     if (!order) return;
     if (next === "delivered") {
-      setCustomerPaid(expectedCod(order));
+      const recordedPaid = order.delivery?.customerPaid ?? 0;
+      setCustomerPaid(recordedPaid > 0 ? recordedPaid : expectedCod(order));
     } else if (next === "partial") {
       // For partial delivery, use the amount collected by courier if available
       const collected = (order as any).delivery?.customerPaid ?? (order as any).delivery?.collectedAmount ?? (order as any).collectedAmount;

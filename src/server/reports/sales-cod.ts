@@ -12,6 +12,7 @@ import type { Order } from "@/lib/orders/types";
 import {
   actualCourierCost,
   collectedAmount,
+  customerPayment,
   expectedCod,
   grossRevenue,
   productSales,
@@ -60,6 +61,8 @@ export function buildSalesCodReport(orders: Order[], options: SalesCodBuildOptio
 
     const expected = expectedCod(order);
     const collected = collectedAmount(order);
+    // Display-only columns; collected / difference / KPI totals deliberately keep their old formulas.
+    const payment = customerPayment(order);
     grossRevenueTotal += grossRevenue(order);
     rows.push({
       orderId: order.id,
@@ -70,6 +73,8 @@ export function buildSalesCodReport(orders: Order[], options: SalesCodBuildOptio
       phone: order.phone,
       expectedCod: expected,
       collected,
+      customerPaid: payment.paid,
+      due: payment.due,
       courier: order.courier.company || "",
       courierCost: actualCourierCost(order),
       settlementStatus: position.applies ? position.status : "",

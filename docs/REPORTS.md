@@ -96,6 +96,9 @@ endpoint instead of loading the full order collection into the browser.
   Gross Revenue, Expected COD, Collected Amount, Delivery Charge and Courier Cost keep the formulas from
   `src/lib/orders/utils.ts`. Settlement status comes from the saved settlement policy and payout ledger.
   A role that cannot read the settlement ledger still gets the sales figures, but no allocation data.
+  The extra **Customer Paid** and **Due** columns are display-only (`customerPayment()` in the same module):
+  they show the amount actually recorded on the order and Expected COD minus that amount. They do not
+  change Collected Amount, Difference, KPI totals, settlement expectations, or any posted journal.
 - **Courier Cost & Profit/Loss** includes Delivered, Partial Delivered and Refuse Return. Delivered adds
   courier cost only; Partial adds customer paid − courier cost as profit/loss; Refuse adds the full
   courier cost as a loss. Cancelled orders never appear.

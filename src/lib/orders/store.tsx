@@ -526,8 +526,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   function updateCustomerPaid(id: string, amount: number): { ok: true } | { ok: false; error: string } {
     const order = getOrder(id);
     if (!order) return { ok: false, error: "Order not found." };
-    if (order.status !== "delivered" && order.status !== "partial_delivered") {
-      return { ok: false, error: "Customer Paid can only be changed on delivered or partial delivered orders." };
+    if (order.status === "cancelled" || order.status === "refuse_return") {
+      return { ok: false, error: "Customer Paid can't be changed on a cancelled or refused order." };
     }
     if (!Number.isFinite(amount) || amount < 0) return { ok: false, error: "Customer Paid cannot be negative." };
     if (amount === order.delivery.customerPaid) return { ok: true };
@@ -608,11 +608,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         }
       : { returnRequired: false, returnReceived: false };
 
-    const delivery: DeliveryResult = !isDeliveryStatus
+    // Keep an advance/partial payment recorded before delivery — a Super Admin edit must not wipe it.
+    const delivery: DeliveryResult = input.status === "refuse_return"
       ? { customerPaid: 0 }
-      : input.status === "refuse_return"
-        ? { customerPaid: 0 }
-        : input.delivery;
+      : isDeliveryStatus
+        ? input.delivery
+        : { ...order.delivery, customerPaid: input.delivery.customerPaid || 0 };
 
     const cancellation: CancellationInfo =
       input.status === "cancelled"

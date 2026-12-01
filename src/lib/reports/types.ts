@@ -114,6 +114,9 @@ export interface SalesCodReportRow {
   phone: string;
   expectedCod: number;
   collected: number;
+  /** Display-only: amount actually recorded from the customer, and what is still due. */
+  customerPaid?: number;
+  due?: number;
   courier: string;
   courierCost: number;
   /** SettlementLabel, or empty when the order is not part of settlement tracking. */

@@ -3,7 +3,7 @@
 import { Suspense, useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Plus, Printer, Eye, Pencil, Trash2, RefreshCcw, Ban, ChevronLeft, ChevronRight, X, Truck, CheckCircle2, PackageCheck } from "lucide-react";
+import { Search, Plus, Printer, Eye, Pencil, Trash2, RefreshCcw, Ban, ChevronLeft, ChevronRight, X, Truck, CheckCircle2, PackageCheck, Wallet } from "lucide-react";
 import { useOrders } from "@/lib/orders/store";
 import { useSettlements } from "@/lib/settlements/store";
 import { expectedSettlement } from "@/lib/settlements/compute";
@@ -16,10 +16,12 @@ import { RowActionsMenu, type RowAction } from "@/components/products/row-action
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CancelOrderModal } from "@/components/orders/cancel-order-modal";
 import { UpdateStatusModal } from "@/components/orders/update-status-modal";
+import { RecordPaymentModal } from "@/components/orders/record-payment-modal";
 import { formatTaka } from "@/lib/products/utils";
 import {
   canCancelOrder,
   courierCostForSummary,
+  customerPayment,
   expectedCod,
   isFinalStatus,
   ORDER_STATUS_LABELS,
@@ -68,6 +70,7 @@ function OrdersPageInner() {
   const [pageError, setPageError] = useState("");
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [statusTarget, setStatusTarget] = useState<Order | null>(null);
+  const [paymentTarget, setPaymentTarget] = useState<Order | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
 
   // Bulk dispatch & bulk settlement
@@ -358,6 +361,9 @@ function OrdersPageInner() {
     const actions: RowAction[] = [
       { label: "View", icon: Eye, onClick: () => router.push(`/orders/${order.id}`) },
     ];
+    if (order.status !== "cancelled" && order.status !== "refuse_return") {
+      actions.push({ label: "Record Payment", icon: Wallet, onClick: () => setPaymentTarget(order) });
+    }
     if (!isFinalStatus(order.status)) {
       actions.push({ label: "Update Status", icon: RefreshCcw, onClick: () => setStatusTarget(order) });
     }
@@ -607,7 +613,7 @@ function OrdersPageInner() {
       {pageError && <p className="rounded-xl border px-4 py-3 text-[13px]" role="alert" style={{ borderColor: "var(--red)", color: "var(--red)" }}>{pageError}</p>}
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1020px] border-collapse text-left">
+          <table className="w-full min-w-[1120px] border-collapse text-left">
             <thead>
               <tr className="text-[11.5px]" style={{ color: "var(--text-faint)", background: "var(--surface-2)" }}>
                 <th className="w-10 px-3 py-3 font-medium">
@@ -626,6 +632,7 @@ function OrdersPageInner() {
                 <th className="px-3 py-3 font-medium">Items</th>
                 <th className="px-3 py-3 font-medium">Order Amount</th>
                 <th className="px-3 py-3 font-medium">COD</th>
+                <th className="px-3 py-3 font-medium">Payment</th>
                 <th className="px-3 py-3 font-medium">Courier</th>
                 <th className="px-3 py-3 font-medium">Courier Cost</th>
                 <th className="px-3 py-3 font-medium">Status</th>
@@ -685,6 +692,32 @@ function OrdersPageInner() {
                   </td>
                   <td className="px-3 py-3 text-[12.5px] font-medium" style={{ color: "var(--text)" }}>
                     {formatTaka(expectedCod(o), 2)}
+                  </td>
+                  <td className="px-3 py-3 text-[12px]">
+                    {(() => {
+                      if (o.status === "cancelled" || o.status === "refuse_return") {
+                        return <span style={{ color: "var(--text-faint)" }}>—</span>;
+                      }
+                      const p = customerPayment(o);
+                      return (
+                        <div className="flex flex-col gap-0.5">
+                          <span
+                            className="text-[11px] font-semibold"
+                            style={{ color: p.state === "paid" ? "var(--green)" : p.state === "partial" ? "var(--brand-strong)" : "var(--text-faint)" }}
+                          >
+                            {p.state === "paid" ? "Paid" : p.state === "partial" ? "Partial" : "Unpaid"}
+                          </span>
+                          <span className="tabular-nums" style={{ color: "var(--text-muted)" }}>
+                            {formatTaka(p.paid, 2)} / {formatTaka(p.expected, 2)}
+                          </span>
+                          {p.due > 0 && (
+                            <span className="tabular-nums" style={{ color: "var(--red)" }}>
+                              Due {formatTaka(p.due, 2)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-3 py-3">
                     <p className="text-[12.5px]" style={{ color: "var(--text-muted)" }}>
@@ -800,6 +833,12 @@ function OrdersPageInner() {
 
       <CancelOrderModal order={cancelTarget} open={!!cancelTarget} onClose={() => setCancelTarget(null)} />
       <UpdateStatusModal order={statusTarget} open={!!statusTarget} onClose={() => setStatusTarget(null)} />
+      <RecordPaymentModal
+        key={paymentTarget?.id ?? "record-payment"}
+        order={paymentTarget}
+        open={!!paymentTarget}
+        onClose={() => setPaymentTarget(null)}
+      />
       <ConfirmDialog
         open={confirmBulkMove}
         title="Move to In Transit"

@@ -62,6 +62,8 @@ export default function SalesCodReportPage() {
     { key: "customer", header: "Customer", value: (row) => row.customerName },
     { key: "expected", header: "Expected COD", align: "right", value: (row) => row.expectedCod, cell: (row) => taka(row.expectedCod), total: (r) => taka(sum(r, (row) => row.expectedCod)) },
     { key: "collected", header: "Collected Amount", align: "right", value: (row) => row.collected, cell: (row) => taka(row.collected), total: (r) => taka(sum(r, (row) => row.collected)) },
+    { key: "paid", header: "Customer Paid", align: "right", value: (row) => row.customerPaid ?? 0, cell: (row) => taka(row.customerPaid ?? 0), total: (r) => taka(sum(r, (row) => row.customerPaid ?? 0)) },
+    { key: "due", header: "Due", align: "right", value: (row) => row.due ?? 0, cell: (row) => taka(row.due ?? 0), total: (r) => taka(sum(r, (row) => row.due ?? 0)) },
     { key: "courier", header: "Courier Company", value: (row) => row.courier || "—" },
     { key: "cost", header: "Courier Cost", align: "right", value: (row) => row.courierCost, cell: (row) => taka(row.courierCost), total: (r) => taka(sum(r, (row) => row.courierCost)) },
     { key: "settlement", header: "Settlement Status", value: (row) => row.settlementStatus || "—" },
