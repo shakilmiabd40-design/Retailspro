@@ -54,15 +54,31 @@ export function toApiProduct(p: Product) {
 export type ApiProduct = ReturnType<typeof toApiProduct>;
 
 /**
- * The storefront calls RetailsPro's "processing" stage "confirm"; after that it keeps
- * "in_transit" as-is. Translate ONLY the outward website payload — internal statuses,
- * accounting, and the dashboard keep their RetailsPro names.
+ * The website stores order status in a Postgres enum (`order_status`) whose values are
+ * pending, confirmed, processing, shipped, delivered, returned, cancelled and refunded.
+ * Two of RetailsPro's names are not in it at all — `processing` and `in_transit` — so copying
+ * them across makes the website's update fail. Translate ONLY the outward payload; internal
+ * statuses, accounting, and the dashboard keep their RetailsPro names.
  */
-const WEBSITE_ORDER_STATUS: Partial<Record<OrderStatus, string>> = {
-  processing: "confirm",
+export const WEBSITE_ORDER_STATUS: Record<OrderStatus, string> = {
+  pending: "pending",
+  processing: "confirmed",
+  in_transit: "shipped",
+  delivered: "delivered",
+  // The website has no partial state; the customer did receive the parcel.
+  partial_delivered: "delivered",
+  // Parcel came back to the shop.
+  refuse_return: "returned",
+  cancelled: "cancelled",
 };
 
 export const websiteOrderStatus = (status: OrderStatus): string => WEBSITE_ORDER_STATUS[status] ?? status;
+
+/** Reverse of the map above: a website status can correspond to more than one internal one. */
+export function internalOrderStatuses(status: string): OrderStatus[] {
+  const matches = (Object.entries(WEBSITE_ORDER_STATUS) as [OrderStatus, string][]).filter(([, website]) => website === status).map(([internal]) => internal);
+  return matches.length ? matches : [status as OrderStatus];
+}
 
 export function toApiOrder(o: Order) {
   const subtotal = o.items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -126,8 +142,7 @@ export type ApiOrder = ReturnType<typeof toApiOrder>;
 
 /**
  * The same order shape the website receives from the REST API and from webhooks, with the
- * one status the storefront names differently. RetailsPro keeps `processing` internally;
- * the website calls that stage `confirm`.
+ * status translated into the website's own enum. RetailsPro keeps its internal names.
  */
 export function toWebsiteOrder(o: Order) {
   return { ...toApiOrder(o), status: websiteOrderStatus(o.status) };

@@ -60,12 +60,12 @@ components:
         created_at: { type: string, format: date-time }
     OrderStatus:
       type: string
-      description: Website-facing status. RetailsPro calls the `confirm` stage `processing` internally.
-      enum: [pending, confirm, in_transit, delivered, partial_delivered, refuse_return, cancelled]
+      description: Website-facing status. RetailsPro translates its internal names (`processing`, `in_transit`, `partial_delivered`, `refuse_return`) into these values.
+      enum: [pending, confirmed, shipped, delivered, returned, cancelled]
     OrderStatusFilter:
       type: string
-      description: Accepts the website-facing statuses plus the internal `processing` alias for `confirm`.
-      enum: [pending, confirm, processing, in_transit, delivered, partial_delivered, refuse_return, cancelled]
+      description: Accepts both the website-facing statuses and RetailsPro's internal names (`processing`, `in_transit`, `partial_delivered`, `refuse_return`).
+      enum: [pending, confirmed, shipped, delivered, returned, cancelled, processing, in_transit, partial_delivered, refuse_return]
     Order:
       type: object
       properties:

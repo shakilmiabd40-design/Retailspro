@@ -49,11 +49,9 @@ export function orderEvents(prev: Order | undefined | null, next: Order): Domain
   const before = toWebsiteOrder(prev);
   const changed = changedKeys(before as Record<string, unknown>, after as Record<string, unknown>, ["timeline", "updated_at"]);
   if (prev.status !== next.status) {
-    // previous_status stays internal so staff can trace the real RetailsPro transition; the website
-    // uses order.status. website_status is kept for integrations that already read the additive field.
-    const data: Record<string, unknown> = { previous_status: prev.status, changed_fields: changed, order: after };
-    if (prev.status === "pending" && next.status === "processing") data.website_status = "confirm";
-    return [{ type: "order.status_changed", data }];
+    // previous_status stays internal so staff can trace the real RetailsPro transition. `order.status` and
+    // `website_status` both carry the website's own status value (see WEBSITE_ORDER_STATUS).
+    return [{ type: "order.status_changed", data: { previous_status: prev.status, website_status: after.status, changed_fields: changed, order: after } }];
   }
   if (changed.length) return [{ type: "order.updated", data: { changed_fields: changed, order: after } }];
   return [];

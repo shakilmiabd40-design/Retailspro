@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { sign, isEventType, validateWebhookUrl, orderEvents, EVENT_TYPES } from "./webhooks";
-import { toApiOrder, toWebsiteOrder } from "./serialize";
+import { internalOrderStatuses, toApiOrder, toWebsiteOrder, websiteOrderStatus } from "./serialize";
 import type { Order } from "@/lib/orders/types";
 
 /** NODE_ENV is typed read-only, but the SSRF guard branches on it, so tests need to flip it. */
@@ -82,40 +82,38 @@ const order = (overrides: Partial<Order>): Order =>
     ...overrides,
   }) as Order;
 
-test("order webhooks keep terminal statuses unchanged (cancelled, partial_delivered, refuse_return)", () => {
-  for (const status of ["cancelled", "partial_delivered", "refuse_return"] as const) {
-    const events = orderEvents(order({ status: "pending" }), order({ status }));
-    assert.equal(events.length, 1);
-    assert.equal(events[0].type, "order.status_changed");
-    assert.equal(events[0].data.previous_status, "pending");
-    assert.equal((events[0].data.order as { status: string }).status, status);
+/** The website's order_status enum. Sending anything else makes its update fail outright. */
+const WEBSITE_ENUM = ["pending", "confirmed", "processing", "shipped", "delivered", "returned", "cancelled", "refunded"];
+
+test("every outward status is a value the website's enum accepts", () => {
+  for (const status of ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"] as const) {
+    assert.ok(WEBSITE_ENUM.includes(websiteOrderStatus(status)), `${status} → ${websiteOrderStatus(status)} is not a website status`);
   }
 });
 
-test("webhooks map only RetailsPro processing → confirm for the website", () => {
-  const toProcessing = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
-  assert.equal(toProcessing.length, 1);
-  assert.equal(toProcessing[0].type, "order.status_changed");
-  assert.equal(toProcessing[0].data.previous_status, "pending"); // internal value, for staff tracing
-  assert.equal((toProcessing[0].data.order as { status: string }).status, "confirm");
-  assert.equal(toProcessing[0].data.website_status, "confirm"); // kept for integrations already reading it
-
-  // Dispatch keeps its own name on the website: confirm → in_transit.
-  const toInTransit = orderEvents(order({ status: "processing" }), order({ status: "in_transit" }));
-  assert.equal(toInTransit.length, 1);
-  assert.equal(toInTransit[0].data.previous_status, "processing");
-  assert.equal((toInTransit[0].data.order as { status: string }).status, "in_transit");
-  assert.equal("website_status" in toInTransit[0].data, false);
-
-  // Every other transition keeps its status unchanged.
-  for (const [from, to] of [["pending", "cancelled"], ["in_transit", "delivered"], ["processing", "partial_delivered"]] as const) {
-    const other = orderEvents(order({ status: from }), order({ status: to }));
-    assert.equal((other[0].data.order as { status: string }).status, to, `${from} → ${to}`);
-    assert.equal("website_status" in other[0].data, false, `${from} → ${to}`);
-  }
+test("pending → processing reaches the website as confirmed, not confirm", () => {
+  const events = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].type, "order.status_changed");
+  assert.equal(events[0].data.previous_status, "pending"); // internal value, for staff tracing
+  assert.equal((events[0].data.order as { status: string }).status, "confirmed");
+  assert.equal(events[0].data.website_status, "confirmed");
 });
 
-test("internal statuses stay internal; REST and webhook payloads translate only processing", () => {
+test("dispatch and returns use the website's shipped / returned names", () => {
+  const shipped = orderEvents(order({ status: "processing" }), order({ status: "in_transit" }));
+  assert.equal(shipped[0].data.previous_status, "processing");
+  assert.equal((shipped[0].data.order as { status: string }).status, "shipped");
+  assert.equal(shipped[0].data.website_status, "shipped");
+
+  const returned = orderEvents(order({ status: "in_transit" }), order({ status: "refuse_return" }));
+  assert.equal((returned[0].data.order as { status: string }).status, "returned");
+
+  const partial = orderEvents(order({ status: "in_transit" }), order({ status: "partial_delivered" }));
+  assert.equal((partial[0].data.order as { status: string }).status, "delivered");
+});
+
+test("internal statuses stay internal; only the outward payload is translated", () => {
   const processing = order({ status: "processing" });
   const inTransit = order({ status: "in_transit" });
   assert.equal(processing.status, "processing");
@@ -123,15 +121,22 @@ test("internal statuses stay internal; REST and webhook payloads translate only 
   assert.equal(toApiOrder(processing).status, "processing"); // server-only shape, never sent to the website
   assert.equal(toApiOrder(inTransit).status, "in_transit");
 
-  // Every outward REST/webhook order payload uses the website's name for that one stage.
-  assert.equal(toWebsiteOrder(processing).status, "confirm");
-  assert.equal(toWebsiteOrder(inTransit).status, "in_transit");
+  assert.equal(toWebsiteOrder(processing).status, "confirmed");
+  assert.equal(toWebsiteOrder(inTransit).status, "shipped");
   assert.equal(toWebsiteOrder(order({ status: "pending" })).status, "pending");
 
   // New orders use the same mapping, so every outward order payload is consistent.
   const created = orderEvents(undefined, processing);
   assert.equal(created[0].type, "order.created");
-  assert.equal((created[0].data.order as { status: string }).status, "confirm");
+  assert.equal((created[0].data.order as { status: string }).status, "confirmed");
+});
+
+test("a website status filter maps back to every internal status that produces it", () => {
+  assert.deepEqual(internalOrderStatuses("confirmed"), ["processing"]);
+  assert.deepEqual(internalOrderStatuses("shipped"), ["in_transit"]);
+  assert.deepEqual(internalOrderStatuses("returned"), ["refuse_return"]);
+  assert.deepEqual(internalOrderStatuses("delivered").sort(), ["delivered", "partial_delivered"]);
+  assert.deepEqual(internalOrderStatuses("processing"), ["processing"]); // internal name still accepted
 });
 
 test("in production validateWebhookUrl requires https and a public address", () => {

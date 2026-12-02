@@ -3,7 +3,7 @@ import { query } from "@/server/db";
 import { apiRoute, encodeCursor, ok, pageParams, parseSince, readBody } from "@/server/publicapi/http";
 import { authenticateApiKey } from "@/server/publicapi/apikeys";
 import { createApiOrder, logSyncFailure, normalizeBdPhone, parseCreateOrder } from "@/server/publicapi/orders";
-import { toWebsiteOrder } from "@/server/publicapi/serialize";
+import { internalOrderStatuses, toWebsiteOrder } from "@/server/publicapi/serialize";
 import { deliverDue } from "@/server/publicapi/webhooks";
 import { sendNewOrderNotificationEmail } from "@/server/order-notification-email";
 import type { Order } from "@/lib/orders/types";
@@ -29,8 +29,8 @@ export const GET = apiRoute(async (req) => {
   if (cursor) add("seq < ?::bigint", cursor);
   if (since) add("updated_at >= ?::timestamptz", since);
   const status = sp.get("status");
-  // `confirm` is the website's name for the internal `processing` stage; accept either here.
-  if (status) add("data->>'status' = ?", status === "confirm" ? "processing" : status);
+  // Accept the website's status names (`confirmed`, `shipped`, `returned`) as well as RetailsPro's internal ones.
+  if (status) add("data->>'status' = any(?::text[])", internalOrderStatuses(status));
   const ext = sp.get("external_id");
   if (ext) add("data->>'externalId' = ?", ext.slice(0, 100));
   const phone = sp.get("phone");
