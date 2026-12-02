@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 type Counts = Record<string, number>;
 const countsCache = new RevisionCache<Counts>(2);
-const STATUSES = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"] as const;
+const STATUSES = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"] as const;
 
 export const GET = route(async (req) => {
   const auth = await requireAuth(req, { passive: true });

@@ -86,18 +86,23 @@ const order = (overrides: Partial<Order>): Order =>
 const WEBSITE_ENUM = ["pending", "confirmed", "processing", "shipped", "delivered", "returned", "cancelled", "refunded"];
 
 test("every outward status is a value the website's enum accepts", () => {
-  for (const status of ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"] as const) {
+  for (const status of ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"] as const) {
     assert.ok(WEBSITE_ENUM.includes(websiteOrderStatus(status)), `${status} → ${websiteOrderStatus(status)} is not a website status`);
   }
 });
 
-test("pending → processing reaches the website as confirmed, not confirm", () => {
-  const events = orderEvents(order({ status: "pending" }), order({ status: "processing" }));
-  assert.equal(events.length, 1);
-  assert.equal(events[0].type, "order.status_changed");
-  assert.equal(events[0].data.previous_status, "pending"); // internal value, for staff tracing
-  assert.equal((events[0].data.order as { status: string }).status, "confirmed");
-  assert.equal(events[0].data.website_status, "confirmed");
+test("pending → confirmed → processing reaches the website as pending → confirmed → processing", () => {
+  const confirmed = orderEvents(order({ status: "pending" }), order({ status: "confirmed" }));
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0].type, "order.status_changed");
+  assert.equal(confirmed[0].data.previous_status, "pending"); // internal value, for staff tracing
+  assert.equal((confirmed[0].data.order as { status: string }).status, "confirmed");
+  assert.equal(confirmed[0].data.website_status, "confirmed");
+
+  const processing = orderEvents(order({ status: "confirmed" }), order({ status: "processing" }));
+  assert.equal(processing[0].data.previous_status, "confirmed");
+  assert.equal((processing[0].data.order as { status: string }).status, "processing");
+  assert.equal(processing[0].data.website_status, "processing");
 });
 
 test("dispatch and returns use the website's shipped / returned names", () => {
@@ -121,22 +126,23 @@ test("internal statuses stay internal; only the outward payload is translated", 
   assert.equal(toApiOrder(processing).status, "processing"); // server-only shape, never sent to the website
   assert.equal(toApiOrder(inTransit).status, "in_transit");
 
-  assert.equal(toWebsiteOrder(processing).status, "confirmed");
+  assert.equal(toWebsiteOrder(processing).status, "processing");
+  assert.equal(toWebsiteOrder(order({ status: "confirmed" })).status, "confirmed");
   assert.equal(toWebsiteOrder(inTransit).status, "shipped");
   assert.equal(toWebsiteOrder(order({ status: "pending" })).status, "pending");
 
   // New orders use the same mapping, so every outward order payload is consistent.
   const created = orderEvents(undefined, processing);
   assert.equal(created[0].type, "order.created");
-  assert.equal((created[0].data.order as { status: string }).status, "confirmed");
+  assert.equal((created[0].data.order as { status: string }).status, "processing");
 });
 
 test("a website status filter maps back to every internal status that produces it", () => {
-  assert.deepEqual(internalOrderStatuses("confirmed"), ["processing"]);
+  assert.deepEqual(internalOrderStatuses("confirmed"), ["confirmed"]);
+  assert.deepEqual(internalOrderStatuses("processing"), ["processing"]);
   assert.deepEqual(internalOrderStatuses("shipped"), ["in_transit"]);
   assert.deepEqual(internalOrderStatuses("returned"), ["refuse_return"]);
   assert.deepEqual(internalOrderStatuses("delivered").sort(), ["delivered", "partial_delivered"]);
-  assert.deepEqual(internalOrderStatuses("processing"), ["processing"]); // internal name still accepted
 });
 
 test("in production validateWebhookUrl requires https and a public address", () => {

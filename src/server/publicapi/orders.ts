@@ -290,8 +290,10 @@ export async function cancelApiOrder(req: NextRequest, key: ApiKeyAuth, ref: str
     if (prev.status === "cancelled") return prev; // already done — cancelling twice is not an error
 
     const settingsRow = await client.query("select data->'orders'->'cancelAllowedStatuses' as allowed from app_documents where key = 'settings'");
-    const allowed: string[] = settingsRow.rows[0]?.allowed ?? ["pending", "processing"];
-    if (!allowed.includes(prev.status)) throw new ApiError(409, "cannot_cancel", `This order is "${prev.status}" and can no longer be cancelled — it has already reached the courier or is finished.`, { status: prev.status });
+    const allowed: string[] = settingsRow.rows[0]?.allowed ?? ["pending", "confirmed", "processing"];
+    // Settings saved before "Confirmed" existed don't list it; it is a pre-packing stage, so it follows Pending.
+    const cancellable = allowed.includes(prev.status) || (prev.status === "confirmed" && allowed.includes("pending"));
+    if (!cancellable) throw new ApiError(409, "cannot_cancel", `This order is "${prev.status}" and can no longer be cancelled — it has already reached the courier or is finished.`, { status: prev.status });
 
     const locked = await lockProducts(client, [...new Set(prev.items.map((i) => i.productId))]);
     const before = new Map([...locked].map(([id, e]) => [id, e.product]));

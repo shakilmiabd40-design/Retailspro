@@ -41,7 +41,7 @@ export function UpdateStatusModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { markProcessing, dispatchOrder, recordSteadfastBooking, markDelivered, markPartialDelivered, markRefuseReturn } = useOrders();
+  const { markConfirmed, markProcessing, dispatchOrder, recordSteadfastBooking, markDelivered, markPartialDelivered, markRefuseReturn } = useOrders();
   const showToast = useToast();
 
   const { settings } = useSettings();
@@ -118,6 +118,13 @@ export function UpdateStatusModal({
       setItemsKept(Object.fromEntries(order.items.map((item) => [item.id, 0])));
     }
     // "refuse" doesn't use customerPaid — it's forced to 0 on confirm.
+  }
+
+  function handleMarkConfirmed() {
+    if (!order || sending) return;
+    markConfirmed(order.id);
+    showToast(`Order #${order.orderNumber} confirmed`);
+    onClose();
   }
 
   async function handleMarkProcessing() {
@@ -320,6 +327,22 @@ export function UpdateStatusModal({
         )}
 
         {order.status === "pending" && (
+          <div className="space-y-4">
+            <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+              Confirm this order once you have checked it with the customer. It stays cancellable while Confirmed.
+            </p>
+            <button
+              onClick={handleMarkConfirmed}
+              disabled={sending}
+              className="focus-ring flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
+              style={{ background: "var(--brand)" }}
+            >
+              Confirm Order
+            </button>
+          </div>
+        )}
+
+        {order.status === "confirmed" && (
           <div className="space-y-4">
             <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
               Move this order into preparation. It stays cancellable while Processing.

@@ -82,7 +82,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
     stockChangeRequiresApproval: false,
   },
   orders: {
-    cancelAllowedStatuses: ["pending", "processing"],
+    cancelAllowedStatuses: ["pending", "confirmed", "processing"],
     cancelReasons: DEFAULT_CANCEL_REASONS,
     requireCancelNote: false,
     insideCityCharge: 70,

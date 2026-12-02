@@ -1,8 +1,8 @@
 import type { OrderStatus } from "@/lib/orders/types";
 import type { CustomerLookupResult, LookupOrder } from "@/lib/customers/types";
 
-export const ALL_STATUSES: OrderStatus[] = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
-const ACTIVE_STATUSES = new Set<OrderStatus>(["pending", "processing", "in_transit"]);
+export const ALL_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+const ACTIVE_STATUSES = new Set<OrderStatus>(["pending", "confirmed", "processing", "in_transit"]);
 
 /** Created date is an ISO string on stored orders; tolerate malformed values without throwing. */
 const byRecency = (a: LookupOrder, b: LookupOrder) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);

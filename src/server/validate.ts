@@ -19,6 +19,7 @@ import type { Product } from "@/lib/products/types";
 
 const ORDER_STATUSES: readonly OrderStatus[] = [
   "pending",
+  "confirmed",
   "processing",
   "in_transit",
   "delivered",

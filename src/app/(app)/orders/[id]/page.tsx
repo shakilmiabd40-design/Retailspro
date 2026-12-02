@@ -551,7 +551,7 @@ export default function OrderDetailsPage() {
                 <span style={{ color: "var(--text)" }}>Expected COD</span>
                 <span style={{ color: "var(--brand)" }}>{formatTaka(expectedCod(order), 2)}</span>
               </div>
-              {order.status !== "pending" && order.status !== "processing" && order.status !== "in_transit" && (
+              {order.status !== "pending" && order.status !== "confirmed" && order.status !== "processing" && order.status !== "in_transit" && (
                 <div className="flex justify-between text-[12.5px]" style={{ color: "var(--text-muted)" }}>
                   <span>Collected Amount</span>
                   <span>{formatTaka(collectedAmount(order), 2)}</span>

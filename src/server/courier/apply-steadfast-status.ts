@@ -173,7 +173,7 @@ export async function applyStatusToOrder(
     if (mapped === "in_transit") {
       if (order.status === "processing") {
         order.status = "in_transit";
-      } else if (order.status === "pending") {
+      } else if (order.status === "pending" || order.status === "confirmed") {
         if (rawStatus === "in_review" || rawStatus === "in_transit" || rawStatus === "pending" || (order.courier.trackingId && /^\d+$/.test(String(order.courier.trackingId).trim()))) {
           order.status = "in_transit";
         }

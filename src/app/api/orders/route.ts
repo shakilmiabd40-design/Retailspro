@@ -5,7 +5,7 @@ import { requireAuth } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES: OrderStatus[] = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+const STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
 const validDay = (value: string | null) => {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -76,6 +76,7 @@ export const GET = route(async (req) => {
      )
      SELECT count(*)::text AS total,
        count(*) FILTER (WHERE status='pending')::text AS pending,
+       count(*) FILTER (WHERE status='confirmed')::text AS confirmed,
        count(*) FILTER (WHERE status='processing')::text AS processing,
        count(*) FILTER (WHERE status='in_transit')::text AS in_transit,
        count(*) FILTER (WHERE status='delivered')::text AS delivered,

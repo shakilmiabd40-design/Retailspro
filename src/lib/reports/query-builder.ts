@@ -32,7 +32,7 @@ export interface QueryDataset {
   filters: { key: string; label: string; values: string[] }[];
 }
 
-const ORDER_STATUSES = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+const ORDER_STATUSES = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
 const CHANNELS = ["website", "facebook", "instagram", "shop", "unattributed"];
 const COURIERS = ["Steadfast", "Pathao", "RedX", "Other"];
 const PO_STATUSES = ["draft", "approved", "sent", "partially_received", "received", "cancelled"];

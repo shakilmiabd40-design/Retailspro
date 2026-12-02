@@ -6,9 +6,10 @@ import type { CancellableStatus } from "@/lib/settings/types";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { Divided, Field, FormShell, ListEditor, LockedTag, NumberInput, PageHeader, Section, SettingsGate, ToggleRow, useSectionForm } from "@/components/settings/ui";
 
-const STATUS_FLOW: OrderStatus[] = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+const STATUS_FLOW: OrderStatus[] = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
 const CANCELLABLE: { key: CancellableStatus; label: string }[] = [
   { key: "pending", label: ORDER_STATUS_LABELS.pending },
+  { key: "confirmed", label: ORDER_STATUS_LABELS.confirmed },
   { key: "processing", label: ORDER_STATUS_LABELS.processing },
 ];
 

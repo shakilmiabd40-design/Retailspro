@@ -20,7 +20,7 @@ import type { Product, Variant } from "@/lib/products/types";
 const inputStyle = { borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" };
 const inputClass = "focus-ring w-full rounded-xl border px-3 py-2 text-[13px]";
 
-const ALL_STATUSES: OrderStatus[] = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+const ALL_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
 
 /** ISO timestamp or date string → value for <input type="date">. */
 function toDateInput(value?: string): string {

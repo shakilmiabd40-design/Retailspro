@@ -390,7 +390,7 @@ async function loadPipeline(channel: ReportChannel): Promise<PipelineTotal> {
       from app_records o
       left join order_lines_cost olc on olc.order_id = o.id
       where o.collection = 'orders'
-        and o.data->>'status' in ('pending', 'processing', 'in_transit')
+        and o.data->>'status' in ('pending', 'confirmed', 'processing', 'in_transit')
     )
     select
       coalesce(sum(subtotal - discount + delivery_charge), 0)::text as revenue,

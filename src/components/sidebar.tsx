@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Plus,
   RefreshCcw,
+  CheckCircle2,
   ListOrdered,
   Clock,
   PackageCheck,
@@ -170,6 +171,7 @@ export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: (
       children: [
         { label: "All Orders", href: "/orders", icon: ListOrdered, count: orderCounts.all ?? 0 },
         { label: "Pending", href: "/orders?status=pending", icon: Clock, count: orderCounts.pending ?? 0 },
+        { label: "Confirmed", href: "/orders?status=confirmed", icon: CheckCircle2, count: orderCounts.confirmed ?? 0 },
         { label: "Processing", href: "/orders?status=processing", icon: RefreshCcw, count: orderCounts.processing ?? 0 },
         { label: "In Transit", href: "/orders?status=in_transit", icon: Truck, count: orderCounts.in_transit ?? 0 },
         { label: "Delivered", href: "/orders?status=delivered", icon: PackageCheck, count: orderCounts.delivered ?? 0 },

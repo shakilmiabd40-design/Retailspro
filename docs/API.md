@@ -230,7 +230,7 @@ curl -X POST https://YOUR-INVENTORYPRO-DOMAIN/api/v1/orders \
 
 ### 4.3 `GET /orders` — scope `orders:read`
 
-Lists the orders **this key created**, newest first. Filters: `status` (use the statuses from §4.5; `confirmed` and `processing` are both accepted), `external_id`, `phone`, `updated_since`, `limit`, `cursor`.
+Lists the orders **this key created**, newest first. Filters: `status` (use the statuses from §4.5), `external_id`, `phone`, `updated_since`, `limit`, `cursor`.
 
 ### 4.4 `POST /orders/{id}/cancel` — scope `orders:write`
 
@@ -240,22 +240,23 @@ curl -X POST https://YOUR-INVENTORYPRO-DOMAIN/api/v1/orders/W-1001/cancel \
   -d '{ "reason": "Customer changed mind", "notes": "optional" }'
 ```
 
-Allowed only while the order is `pending` or `confirmed` (before the parcel reaches the courier). It releases the reserved stock. Cancelling an already-cancelled order returns it unchanged (`200`). Otherwise `409 cannot_cancel` — tell the customer to contact the shop.
+Allowed only while the order is `pending`, `confirmed` or `processing` (before the parcel reaches the courier). It releases the reserved stock. Cancelling an already-cancelled order returns it unchanged (`200`). Otherwise `409 cannot_cancel` — tell the customer to contact the shop.
 
 ### 4.5 Order statuses
 
 | `status` | Meaning | Suggested customer-facing text |
 | --- | --- | --- |
 | `pending` | Received, waiting for staff | Order received |
-| `confirmed` | Approved and being packed (RetailsPro calls this `processing` internally) | Preparing your order |
+| `confirmed` | Approved by staff | Order confirmed |
+| `processing` | Being packed, ready for the courier | Preparing your order |
 | `shipped` | Handed to the courier — `courier.company` and `courier.tracking_id` are now set | On the way |
 | `delivered` | Delivered and paid; `delivery.collected_amount`, `delivery.delivery_date` | Delivered |
 | `returned` | Customer refused; parcel came back to the shop | Delivery failed — returning |
 | `cancelled` | Cancelled (`cancellation.reason`) | Cancelled |
 
-Normal path: `pending → confirmed → shipped → delivered | returned`. `cancelled` branches off `pending`/`confirmed` only. Final states: `delivered`, `returned`, `cancelled`.
+Normal path: `pending → confirmed → processing → shipped → delivered | returned`. `cancelled` branches off `pending`/`confirmed`/`processing` only. Final states: `delivered`, `returned`, `cancelled`.
 
-The REST API and outgoing webhooks return these **website-facing** values, so `order.status` can be displayed directly. RetailsPro itself (dashboard, reports, accounting) stores and shows `processing`, `in_transit`, `partial_delivered` and `refuse_return`; only the public order payload translates them. The `status` filter on `GET /orders` accepts either set of names (`confirmed` or `processing`, `shipped` or `in_transit`, `returned` or `refuse_return`).
+The REST API and outgoing webhooks return these **website-facing** values, so `order.status` can be displayed directly. RetailsPro itself (dashboard, reports, accounting) stores and shows `in_transit`, `partial_delivered` and `refuse_return`; only the public order payload translates those. `pending`, `confirmed` and `processing` are identical on both sides. The `status` filter on `GET /orders` accepts either set of names (`shipped` or `in_transit`, `returned` or `refuse_return`).
 
 ---
 
@@ -279,19 +280,20 @@ The shop owner registers **your endpoint URL** in *Settings → Integrations & A
 `order` and `product` objects have exactly the same shape as in the REST API.
 Orders/products created or changed by *staff in the dashboard* also fire events — that's how the website learns about everything.
 
-**Website status mapping (REST API and webhooks).** Inventory Pro's internal status names are not all valid on a storefront: `processing`, `in_transit`, `partial_delivered` and `refuse_return` are translated. Every outward order payload (`GET /orders`, `GET /orders/{id}`, `POST /orders`, `POST /orders/{id}/cancel`, and all order webhooks) uses this table, so you can copy `order.status` directly:
+**Website status mapping (REST API and webhooks).** Inventory Pro's internal status names are not all valid on a storefront: `in_transit`, `partial_delivered` and `refuse_return` are translated. Every outward order payload (`GET /orders`, `GET /orders/{id}`, `POST /orders`, `POST /orders/{id}/cancel`, and all order webhooks) uses this table, so you can copy `order.status` directly:
 
 | Inventory Pro status | `order.status` in REST API / webhook | Meaning on the website |
 | --- | --- | --- |
 | `pending` | `pending` | Order received |
-| `processing` | `confirmed` | Approved / preparing the parcel |
+| `confirmed` | `confirmed` | Approved by staff |
+| `processing` | `processing` | Being packed |
 | `in_transit` | `shipped` | Handed to the courier |
 | `delivered` | `delivered` | Delivered |
 | `partial_delivered` | `delivered` | Customer kept part of the order |
 | `refuse_return` | `returned` | Refused, parcel came back |
 | `cancelled` | `cancelled` | Cancelled |
 
-So the website follows `pending → confirmed → shipped → delivered`. `data.previous_status` stays the **internal** Inventory Pro value (`pending`, `processing`, `in_transit`, …) so staff can trace the real transition — do not compare it with the translated `order.status`. `data.website_status` repeats the translated value so a handler can use either field.
+So the website follows `pending → confirmed → processing → shipped → delivered`. `data.previous_status` stays the **internal** Inventory Pro value (`pending`, `processing`, `in_transit`, …) so staff can trace the real transition — do not compare it with the translated `order.status`. `data.website_status` repeats the translated value so a handler can use either field.
 
 ```json
 {
@@ -331,7 +333,7 @@ X-InventoryPro-Signature: sha256=3c1f…e9
 }
 ```
 
-Here the parcel was handed to the courier, so the website moves from `confirmed` to `shipped` with the tracking id. `previous_status` remains the internal `processing` value.
+Here the parcel was handed to the courier, so the website moves from `processing` to `shipped` with the tracking id. `previous_status` remains the internal `processing` value.
 
 Every request carries the same four values twice: once as `X-InventoryPro-*` (the documented names) and once as `X-RetailPro-*` (the prefix used by the first version of this document, kept so an endpoint written against it keeps verifying). Read whichever pair your handler already uses; the timestamp and signature are identical.
 
@@ -490,3 +492,9 @@ export const cancelOrder = (ref: string, reason: string) => rp<{ data: any }>(`/
   change. Webhook signature headers are sent under both `X-InventoryPro-*` and the older `X-RetailPro-*` names.
   Internal statuses, database records, reports, and accounting are unchanged; the `status` filter on `GET /orders`
   accepts either set of names.
+* **2026-12-03** — New internal order status `confirmed` between `pending` and `processing`, so the dashboard flow is
+  `pending → confirmed → processing → in_transit`. It reaches the website one-to-one: `pending`, `confirmed` and
+  `processing` are now three separate website statuses (previously internal `processing` was sent as `confirmed`).
+  A storefront that sets its status directly from `order.status` needs no change, because both names are already in
+  its enum. Orders that were already `processing` will report `processing` (not `confirmed`) from their next update.
+  `previous_status` stays the internal value. `in_transit`, `partial_delivered` and `refuse_return` are unchanged.

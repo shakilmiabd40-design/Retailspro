@@ -29,7 +29,7 @@ export const runtime: RuntimeConfig = {
   dateFormat: "DD-MM-YYYY",
   timezone: "Asia/Dhaka",
   lowStockThreshold: 10,
-  cancelAllowed: ["pending", "processing"],
+  cancelAllowed: ["pending", "confirmed", "processing"],
   settlementMode: "auto_override",
   codChargePct: 1,
   riskManagementPct: 0,

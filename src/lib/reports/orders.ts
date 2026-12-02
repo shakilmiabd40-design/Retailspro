@@ -2,7 +2,7 @@ import type { Order, OrderStatus } from "@/lib/orders/types";
 import { ORDER_STATUS_LABELS } from "@/lib/orders/utils";
 import { parseDate, type DateTypeKey, type ReportFilters } from "./dates";
 
-export const ALL_ORDER_STATUSES: OrderStatus[] = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+export const ALL_ORDER_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
 export const COURIER_RESULT_STATUSES: OrderStatus[] = ["delivered", "partial_delivered", "refuse_return"];
 
 /** Date types offered by the server-backed Sales & COD report. */

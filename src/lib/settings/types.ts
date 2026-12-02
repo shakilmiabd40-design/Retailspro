@@ -123,7 +123,7 @@ export interface InventorySettings {
   stockChangeRequiresApproval: boolean;
 }
 
-export type CancellableStatus = "pending" | "processing";
+export type CancellableStatus = "pending" | "confirmed" | "processing";
 
 export interface OrderSettings {
   cancelAllowedStatuses: CancellableStatus[];

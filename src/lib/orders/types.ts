@@ -1,5 +1,6 @@
 export type OrderStatus =
   | "pending"
+  | "confirmed"
   | "processing"
   | "in_transit"
   | "delivered"

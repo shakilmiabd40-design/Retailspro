@@ -30,7 +30,7 @@ import {
 import type { Order, OrderStatus } from "@/lib/orders/types";
 
 const PAGE_SIZES = [20, 50, 100] as const;
-const ALL_STATUSES: OrderStatus[] = ["pending", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
+const ALL_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "in_transit", "delivered", "partial_delivered", "refuse_return", "cancelled"];
 type OrdersPageResponse = {
   rows: { data: Order }[];
   total: number;
@@ -94,8 +94,8 @@ function OrdersPageInner() {
     return !!n && activeCouriers.some((c) => (c.id === "cr-steadfast" || c.name.trim().toLowerCase() === "steadfast") && c.name.trim().toLowerCase() === n);
   };
 
-  /** Pending or Processing orders can be handed to a courier. */
-  const isDispatchable = (o: Order) => o.status === "pending" || o.status === "processing";
+  /** Confirmed or Processing orders can be handed to a courier (Pending must be confirmed first). */
+  const isDispatchable = (o: Order) => o.status === "confirmed" || o.status === "processing";
   const isMovableToTransit = (o: Order) => o.status === "processing";
   const isReturnReceivable = (o: Order) => (o.status === "partial_delivered" || o.status === "refuse_return") && o.returnInfo.returnRequired && !o.returnInfo.returnReceived;
   const selectedOrders = useMemo(() => orders.filter((o) => selected.has(o.id) && isDispatchable(o)), [orders, selected]);
@@ -409,9 +409,10 @@ function OrdersPageInner() {
       </div>
 
       {/* Operational summary */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-9">
         <SummaryTile label="Total Orders" value={String(summary.total ?? 0)} active={status === "all"} onClick={() => { router.push("/orders"); setPage(1); }} />
         <SummaryTile label="Pending" value={String(summary.pending ?? 0)} active={status === "pending"} onClick={() => { router.push("/orders?status=pending"); setPage(1); }} />
+        <SummaryTile label="Confirmed" value={String(summary.confirmed ?? 0)} accent="var(--blue)" active={status === "confirmed"} onClick={() => { router.push("/orders?status=confirmed"); setPage(1); }} />
         <SummaryTile label="Processing" value={String(summary.processing ?? 0)} accent="var(--brand)" active={status === "processing"} onClick={() => { router.push("/orders?status=processing"); setPage(1); }} />
         <SummaryTile label="In Transit" value={String(summary.in_transit ?? 0)} accent="var(--blue)" active={status === "in_transit"} onClick={() => { router.push("/orders?status=in_transit"); setPage(1); }} />
         <SummaryTile label="Delivered" value={String(summary.delivered ?? 0)} accent="var(--green)" active={status === "delivered"} onClick={() => { router.push("/orders?status=delivered"); setPage(1); }} />

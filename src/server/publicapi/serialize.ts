@@ -56,13 +56,14 @@ export type ApiProduct = ReturnType<typeof toApiProduct>;
 /**
  * The website stores order status in a Postgres enum (`order_status`) whose values are
  * pending, confirmed, processing, shipped, delivered, returned, cancelled and refunded.
- * Two of RetailsPro's names are not in it at all — `processing` and `in_transit` — so copying
- * them across makes the website's update fail. Translate ONLY the outward payload; internal
+ * `in_transit`, `partial_delivered` and `refuse_return` are not in it, so copying them across makes the
+ * website's update fail; `pending`, `confirmed` and `processing` match one-to-one. Translate ONLY the outward payload; internal
  * statuses, accounting, and the dashboard keep their RetailsPro names.
  */
 export const WEBSITE_ORDER_STATUS: Record<OrderStatus, string> = {
   pending: "pending",
-  processing: "confirmed",
+  confirmed: "confirmed",
+  processing: "processing",
   in_transit: "shipped",
   delivered: "delivered",
   // The website has no partial state; the customer did receive the parcel.

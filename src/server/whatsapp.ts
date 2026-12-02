@@ -59,7 +59,8 @@ export async function handleOrderStatusWhatsAppNotification(prevOrder: Order | u
   const orderNum = nextOrder.orderNumber;
   const cod = expectedCod(nextOrder);
 
-  if (nextStatus === "processing" && prevStatus !== "processing") {
+  // The confirmation goes out at Confirmed. Processing (packing) sends nothing so the customer isn't messaged twice in a row.
+  if (nextStatus === "confirmed" && prevStatus !== "confirmed") {
     const msg = `Dear ${customerName},\n\nYour order #${orderNum} (৳${cod}) has been confirmed and is now being packed!\n\nThank you for shopping with us.`;
     await sendWhatsAppMessage(nextOrder.phone, msg);
   } else if (nextStatus === "in_transit" && prevStatus !== "in_transit") {

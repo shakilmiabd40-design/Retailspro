@@ -19,7 +19,7 @@ test("no orders gives an empty but valid result with all status counts", () => {
   assert.equal(result.found, false);
   assert.equal(result.total, 0);
   assert.deepEqual(result.counts, {
-    pending: 0, processing: 0, in_transit: 0, delivered: 0, partial_delivered: 0, refuse_return: 0, cancelled: 0,
+    pending: 0, confirmed: 0, processing: 0, in_transit: 0, delivered: 0, partial_delivered: 0, refuse_return: 0, cancelled: 0,
   });
 });
 
@@ -40,7 +40,7 @@ test("mixed statuses count, rank active orders and sum only delivered totals", (
   assert.equal(result.found, true);
   assert.equal(result.total, 9);
   assert.deepEqual(result.counts, {
-    pending: 1, processing: 1, in_transit: 2, delivered: 2, partial_delivered: 1, refuse_return: 1, cancelled: 1,
+    pending: 1, confirmed: 0, processing: 1, in_transit: 2, delivered: 2, partial_delivered: 1, refuse_return: 1, cancelled: 1,
   });
   assert.deepEqual(result.activeOrders.map((o) => o.orderNumber), ["ORD-1009", "ORD-1006", "ORD-1005"]);
   assert.deepEqual(result.lastOrder, { orderNumber: "ORD-1009", status: "in_transit", createdAt: "2026-11-09T10:00:00.000Z" });

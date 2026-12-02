@@ -3,6 +3,7 @@ import { ORDER_STATUS_LABELS } from "@/lib/orders/utils";
 
 const STYLES: Record<OrderStatus, { color: string; bg: string }> = {
   pending: { color: "var(--text-muted)", bg: "var(--surface-2)" },
+  confirmed: { color: "var(--blue)", bg: "var(--blue-soft)" },
   processing: { color: "var(--brand)", bg: "var(--brand-soft)" },
   in_transit: { color: "var(--blue)", bg: "var(--blue-soft)" },
   delivered: { color: "var(--green)", bg: "var(--green-soft)" },

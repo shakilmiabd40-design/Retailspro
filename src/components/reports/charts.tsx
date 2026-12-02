@@ -25,6 +25,7 @@ export const COLORS = {
 
 export const STATUS_CHART_COLORS: Record<OrderStatus, string> = {
   pending: COLORS.grey,
+  confirmed: COLORS.purple,
   processing: COLORS.brand,
   in_transit: COLORS.blue,
   delivered: COLORS.green,

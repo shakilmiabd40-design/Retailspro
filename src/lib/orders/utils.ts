@@ -4,6 +4,7 @@ import { formatDateTime, runtime } from "@/lib/settings/runtime";
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: "Pending",
+  confirmed: "Confirmed",
   processing: "Processing",
   in_transit: "In Transit",
   delivered: "Delivered",
@@ -25,7 +26,8 @@ export const FINAL_STATUSES: OrderStatus[] = ["delivered", "partial_delivered", 
 
 /** Section 23 — allowed forward transitions. Cancel is handled separately (section 10). */
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  pending: ["processing"],
+  pending: ["confirmed"],
+  confirmed: ["processing"],
   processing: ["in_transit"],
   in_transit: ["delivered", "partial_delivered", "refuse_return"],
   delivered: [],
@@ -41,7 +43,10 @@ export function cancelReasonLabel(reason: string): string {
 
 /** Section 10 — cancel is only allowed before the parcel reaches the courier (Settings → Orders picks which pre-courier statuses). */
 export function canCancelOrder(status: OrderStatus): boolean {
-  return (status === "pending" || status === "processing") && runtime.cancelAllowed.includes(status);
+  if (status !== "pending" && status !== "confirmed" && status !== "processing") return false;
+  const allowed = runtime.cancelAllowed;
+  // Settings saved before "Confirmed" existed don't list it; it is a pre-packing stage, so it follows Pending.
+  return allowed.includes(status) || (status === "confirmed" && allowed.includes("pending"));
 }
 
 export function isFinalStatus(status: OrderStatus): boolean {
@@ -218,13 +223,14 @@ export type StockEffect = "reserved" | "consumed" | "none";
 
 /**
  * What an order currently does to product stock:
- *  - reserved: units are held (Pending / Processing / In Transit, or Partial/Refuse still on the way back)
+ *  - reserved: units are held (Pending / Confirmed / Processing / In Transit, or Partial/Refuse still on the way back)
  *  - consumed: units are permanently sold (Delivered)
  *  - none: nothing held (Cancelled, or a return that is already back on the shelf)
  */
 export function stockEffectFor(order: Pick<Order, "status" | "returnInfo">): StockEffect {
   switch (order.status) {
     case "pending":
+    case "confirmed":
     case "processing":
     case "in_transit":
       return "reserved";

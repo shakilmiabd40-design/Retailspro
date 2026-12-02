@@ -141,6 +141,7 @@ interface OrdersContextValue {
   getOrder: (id: string) => Order | undefined;
   statusCounts: Record<OrderStatus | "all", number>;
   createOrder: (input: NewOrderInput) => { ok: true; order: Order } | { ok: false; error: string };
+  markConfirmed: (id: string) => void;
   markProcessing: (id: string, courierInfo?: Partial<CourierInfo>) => void;
   /** Saves a Steadfast booking without treating it as in transit until Steadfast reports `pending`. */
   recordSteadfastBooking: (id: string, trackingId: string, company?: string) => void;
@@ -193,6 +194,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     const counts: Record<string, number> = {
       all: orders.length,
       pending: 0,
+      confirmed: 0,
       processing: 0,
       in_transit: 0,
       delivered: 0,
@@ -334,9 +336,16 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     setOrders((prev) => prev.map((o) => (o.id === id ? { ...updater(o), updatedAt: new Date().toISOString() } : o)));
   }
 
-  function markProcessing(id: string, courierInfo?: Partial<CourierInfo>) {
+  /** Pending → Confirmed: staff has approved the order (stock is already reserved since Pending). */
+  function markConfirmed(id: string) {
     const order = getOrder(id);
     if (!order || order.status !== "pending") return;
+    updateOrder(id, (o) => ({ ...o, status: "confirmed", activity: [...o.activity, activity("Marked Confirmed")] }));
+  }
+
+  function markProcessing(id: string, courierInfo?: Partial<CourierInfo>) {
+    const order = getOrder(id);
+    if (!order || order.status !== "confirmed") return;
     updateOrder(id, (o) => ({
       ...o,
       status: "processing",
@@ -350,7 +359,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
 
   function recordSteadfastBooking(id: string, trackingId: string, companyName?: string) {
     const order = getOrder(id);
-    if (!order || (order.status !== "pending" && order.status !== "processing")) return;
+    if (!order || (order.status !== "confirmed" && order.status !== "processing")) return;
     const company = companyName || order.courier.company || "Steadfast";
     updateOrder(id, (o) => ({
       ...o,
@@ -358,7 +367,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       courier: { ...o.courier, company, trackingId },
       activity: [
         ...o.activity,
-        ...(o.status === "pending" ? [activity("Marked Processing", `Steadfast Consignment ID: ${trackingId}`)] : []),
+        ...(o.status === "confirmed" ? [activity("Marked Processing", `Steadfast Consignment ID: ${trackingId}`)] : []),
         ...(o.status === "processing" ? [activity("Steadfast consignment created", `Consignment ID: ${trackingId}; waiting for courier acceptance`)] : []),
       ],
     }));
@@ -766,6 +775,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       getOrder,
       statusCounts,
       createOrder,
+      markConfirmed,
       markProcessing,
       recordSteadfastBooking,
       dispatchOrder,
