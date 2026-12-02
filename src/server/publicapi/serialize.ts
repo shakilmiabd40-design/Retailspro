@@ -1,4 +1,4 @@
-import type { Order } from "@/lib/orders/types";
+import type { Order, OrderStatus } from "@/lib/orders/types";
 import type { Product, Variant } from "@/lib/products/types";
 
 /**
@@ -52,6 +52,17 @@ export function toApiProduct(p: Product) {
   };
 }
 export type ApiProduct = ReturnType<typeof toApiProduct>;
+
+/**
+ * The storefront calls RetailsPro's "processing" stage "confirm"; after that it keeps
+ * "in_transit" as-is. Translate ONLY the outward website payload — internal statuses,
+ * accounting, and the dashboard keep their RetailsPro names.
+ */
+const WEBSITE_ORDER_STATUS: Partial<Record<OrderStatus, string>> = {
+  processing: "confirm",
+};
+
+export const websiteOrderStatus = (status: OrderStatus): string => WEBSITE_ORDER_STATUS[status] ?? status;
 
 export function toApiOrder(o: Order) {
   const subtotal = o.items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -112,3 +123,13 @@ export function toApiOrder(o: Order) {
   };
 }
 export type ApiOrder = ReturnType<typeof toApiOrder>;
+
+/**
+ * The same order shape the website receives from the REST API and from webhooks, with the
+ * one status the storefront names differently. RetailsPro keeps `processing` internally;
+ * the website calls that stage `confirm`.
+ */
+export function toWebsiteOrder(o: Order) {
+  return { ...toApiOrder(o), status: websiteOrderStatus(o.status) };
+}
+export type WebsiteOrder = ReturnType<typeof toWebsiteOrder>;

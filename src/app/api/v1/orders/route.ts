@@ -3,7 +3,7 @@ import { query } from "@/server/db";
 import { apiRoute, encodeCursor, ok, pageParams, parseSince, readBody } from "@/server/publicapi/http";
 import { authenticateApiKey } from "@/server/publicapi/apikeys";
 import { createApiOrder, logSyncFailure, normalizeBdPhone, parseCreateOrder } from "@/server/publicapi/orders";
-import { toApiOrder } from "@/server/publicapi/serialize";
+import { toWebsiteOrder } from "@/server/publicapi/serialize";
 import { deliverDue } from "@/server/publicapi/webhooks";
 import { sendNewOrderNotificationEmail } from "@/server/order-notification-email";
 import type { Order } from "@/lib/orders/types";
@@ -29,7 +29,8 @@ export const GET = apiRoute(async (req) => {
   if (cursor) add("seq < ?::bigint", cursor);
   if (since) add("updated_at >= ?::timestamptz", since);
   const status = sp.get("status");
-  if (status) add("data->>'status' = ?", status);
+  // `confirm` is the website's name for the internal `processing` stage; accept either here.
+  if (status) add("data->>'status' = ?", status === "confirm" ? "processing" : status);
   const ext = sp.get("external_id");
   if (ext) add("data->>'externalId' = ?", ext.slice(0, 100));
   const phone = sp.get("phone");
@@ -38,7 +39,7 @@ export const GET = apiRoute(async (req) => {
   params.push(limit + 1);
   const { rows } = await query<{ seq: string; data: Order }>(`select seq::text, data from app_records where ${where.join(" and ")} order by seq desc limit $${params.length}`, params);
   const page = rows.slice(0, limit);
-  return ok(page.map((r) => toApiOrder(r.data)), { has_more: rows.length > limit, next_cursor: rows.length > limit ? encodeCursor(page[page.length - 1].seq) : null });
+  return ok(page.map((r) => toWebsiteOrder(r.data)), { has_more: rows.length > limit, next_cursor: rows.length > limit ? encodeCursor(page[page.length - 1].seq) : null });
 });
 
 /**
@@ -55,7 +56,7 @@ export const POST = apiRoute(async (req) => {
       after(() => deliverDue().catch((e) => console.error("[webhooks] deliver failed", e)));
       after(() => sendNewOrderNotificationEmail(order).catch((e) => console.error("[notifications] new-order email handler failed", e)));
     }
-    return ok(toApiOrder(order), { duplicate }, { status: duplicate ? 200 : 201, headers: duplicate ? { "Idempotent-Replayed": "true" } : undefined });
+    return ok(toWebsiteOrder(order), { duplicate }, { status: duplicate ? 200 : 201, headers: duplicate ? { "Idempotent-Replayed": "true" } : undefined });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     await logSyncFailure(key, raw, msg);

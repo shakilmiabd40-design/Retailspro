@@ -6,9 +6,9 @@ import type { PoolClient } from "pg";
 import { query } from "../db";
 import { getShopName } from "../shop";
 import { ApiError } from "../http";
-import type { Order, OrderStatus } from "@/lib/orders/types";
+import type { Order } from "@/lib/orders/types";
 import type { Product } from "@/lib/products/types";
-import { toApiOrder, toApiProduct, type ApiOrder } from "./serialize";
+import { toApiProduct, toWebsiteOrder } from "./serialize";
 import { API_VERSION } from "./http";
 
 /**
@@ -43,24 +43,10 @@ export interface DomainEvent {
 const changedKeys = (a: Record<string, unknown>, b: Record<string, unknown>, ignore: string[]) =>
   Object.keys(b).filter((k) => !ignore.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 
-/**
- * The storefront calls RetailsPro's "processing" stage "confirm"; after that it keeps
- * "in_transit" as-is. Translate ONLY that outward webhook status — internal statuses,
- * accounting, and REST API responses keep their RetailsPro names.
- */
-const WEBSITE_ORDER_STATUS: Partial<Record<OrderStatus, string>> = {
-  processing: "confirm",
-};
-
-const toWebhookOrder = (order: ApiOrder) => ({
-  ...order,
-  status: WEBSITE_ORDER_STATUS[order.status] ?? order.status,
-});
-
 export function orderEvents(prev: Order | undefined | null, next: Order): DomainEvent[] {
-  const after = toWebhookOrder(toApiOrder(next));
+  const after = toWebsiteOrder(next);
   if (!prev) return [{ type: "order.created", data: { order: after } }];
-  const before = toWebhookOrder(toApiOrder(prev));
+  const before = toWebsiteOrder(prev);
   const changed = changedKeys(before as Record<string, unknown>, after as Record<string, unknown>, ["timeline", "updated_at"]);
   if (prev.status !== next.status) {
     // previous_status stays internal so staff can trace the real RetailsPro transition; the website

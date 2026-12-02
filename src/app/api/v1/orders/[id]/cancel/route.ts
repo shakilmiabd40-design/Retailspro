@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { apiRoute, ok, readBody } from "@/server/publicapi/http";
 import { authenticateApiKey } from "@/server/publicapi/apikeys";
 import { cancelApiOrder } from "@/server/publicapi/orders";
-import { toApiOrder } from "@/server/publicapi/serialize";
+import { toWebsiteOrder } from "@/server/publicapi/serialize";
 import { deliverDue } from "@/server/publicapi/webhooks";
 
 export const dynamic = "force-dynamic";
@@ -19,5 +19,5 @@ export const POST = apiRoute<{ params: Promise<{ id: string }> }>(async (req, ct
   const notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 500) : undefined;
   const order = await cancelApiOrder(req, key, decodeURIComponent(id).slice(0, 120), reason, notes);
   after(() => deliverDue().catch((e) => console.error("[webhooks] deliver failed", e)));
-  return ok(toApiOrder(order));
+  return ok(toWebsiteOrder(order));
 });

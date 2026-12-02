@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { sign, isEventType, validateWebhookUrl, orderEvents, EVENT_TYPES } from "./webhooks";
-import { toApiOrder } from "./serialize";
+import { toApiOrder, toWebsiteOrder } from "./serialize";
 import type { Order } from "@/lib/orders/types";
 
 /** NODE_ENV is typed read-only, but the SSRF guard branches on it, so tests need to flip it. */
@@ -115,13 +115,18 @@ test("webhooks map only RetailsPro processing → confirm for the website", () =
   }
 });
 
-test("webhook mapping leaves internal statuses and REST serialization untouched", () => {
+test("internal statuses stay internal; REST and webhook payloads translate only processing", () => {
   const processing = order({ status: "processing" });
   const inTransit = order({ status: "in_transit" });
   assert.equal(processing.status, "processing");
   assert.equal(inTransit.status, "in_transit");
-  assert.equal(toApiOrder(processing).status, "processing");
+  assert.equal(toApiOrder(processing).status, "processing"); // server-only shape, never sent to the website
   assert.equal(toApiOrder(inTransit).status, "in_transit");
+
+  // Every outward REST/webhook order payload uses the website's name for that one stage.
+  assert.equal(toWebsiteOrder(processing).status, "confirm");
+  assert.equal(toWebsiteOrder(inTransit).status, "in_transit");
+  assert.equal(toWebsiteOrder(order({ status: "pending" })).status, "pending");
 
   // New orders use the same mapping, so every outward order payload is consistent.
   const created = orderEvents(undefined, processing);

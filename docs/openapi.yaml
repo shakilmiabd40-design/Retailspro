@@ -60,7 +60,12 @@ components:
         created_at: { type: string, format: date-time }
     OrderStatus:
       type: string
-      enum: [pending, processing, in_transit, delivered, partial_delivered, refuse_return, cancelled]
+      description: Website-facing status. RetailsPro calls the `confirm` stage `processing` internally.
+      enum: [pending, confirm, in_transit, delivered, partial_delivered, refuse_return, cancelled]
+    OrderStatusFilter:
+      type: string
+      description: Accepts the website-facing statuses plus the internal `processing` alias for `confirm`.
+      enum: [pending, confirm, processing, in_transit, delivered, partial_delivered, refuse_return, cancelled]
     Order:
       type: object
       properties:
@@ -194,7 +199,7 @@ paths:
     get:
       summary: List the orders this key created (scope orders:read)
       parameters:
-        - { name: status, in: query, schema: { $ref: "#/components/schemas/OrderStatus" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/OrderStatusFilter" } }
         - { name: external_id, in: query, schema: { type: string } }
         - { name: phone, in: query, schema: { type: string } }
         - { $ref: "#/components/parameters/updated_since" }
