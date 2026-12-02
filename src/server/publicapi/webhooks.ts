@@ -183,6 +183,7 @@ async function attempt(d: DeliveryRow, hook: HookRow | undefined): Promise<{ ok:
   if (!hook || !hook.active) return { ok: false, status: null, error: "Webhook is disabled or deleted", final: true };
   const body = JSON.stringify(d.payload);
   const ts = String(Math.floor(Date.now() / 1000));
+  const signature = sign(hook.secret, ts, body);
   try {
     const u = validateWebhookUrl(hook.url);
     await assertPublicHost(u);
@@ -199,7 +200,13 @@ async function attempt(d: DeliveryRow, hook: HookRow | undefined): Promise<{ ok:
           "X-InventoryPro-Event": d.event_type,
           "X-InventoryPro-Delivery": d.id,
           "X-InventoryPro-Timestamp": ts,
-          "X-InventoryPro-Signature": sign(hook.secret, ts, body),
+          "X-InventoryPro-Signature": signature,
+          // The first published contract used the "RetailPro" prefix, and a receiver built from those
+          // docs reads only these names. Send both copies so either implementation verifies correctly.
+          "X-RetailPro-Event": d.event_type,
+          "X-RetailPro-Delivery": d.id,
+          "X-RetailPro-Timestamp": ts,
+          "X-RetailPro-Signature": signature,
         },
         body,
       });

@@ -329,6 +329,8 @@ X-InventoryPro-Signature: sha256=3c1f…e9
 
 Here the parcel was handed to the courier, so both systems call this `in_transit` and the website moves from `confirm` to `in_transit` with the tracking id. `previous_status` remains the internal `processing` value.
 
+Every request carries the same four values twice: once as `X-InventoryPro-*` (the documented names) and once as `X-RetailPro-*` (the prefix used by the first version of this document, kept so an endpoint written against it keeps verifying). Read whichever pair your handler already uses; the timestamp and signature are identical.
+
 ### 5.3 Verify the signature (do this!)
 
 Anyone can `POST` to a public URL, so verify every request. Inventory Pro signs `"<timestamp>.<raw request body>"` with HMAC-SHA256 using the webhook's **signing secret** (`whsec_…`, shown in Inventory Pro next to the webhook; the owner gives it to you). Compare in constant time, use the **raw** body (not re-serialised JSON), and reject timestamps older than 5 minutes (replay protection).
