@@ -44,3 +44,35 @@ test("customerPayment is display-only: collectedAmount keeps its delivered-zero 
   assert.equal(customerPayment(deliveredUnrecorded).paid, 0);
   assert.equal(collectedAmount(deliveredUnrecorded), 1600);
 });
+
+// ORD-11801 / ORD-11911: product ৳2,490 + delivery ৳11 was delivered and settled, then ORD-11911 exchanged the goods.
+function exchangedOriginal(over: Partial<Order> = {}): Order {
+  return order({
+    status: "delivered",
+    items: [{ id: "i1", productId: "p1", productName: "Shoe", variantId: "v1", color: "Black", size: "40", sku: "S-40", price: 2490, qty: 1, discount: 0 }],
+    deliveryCharge: 11,
+    exchangedTo: [{ orderId: "o2", orderNumber: "ORD-11911" }],
+    exchangeMoved: 2490,
+    ...over,
+  });
+}
+
+test("an original order whose exchange parcel was delivered bills and has paid only its delivery charge", () => {
+  const expected = { expected: 11, paid: 11, due: 0, state: "paid" };
+  assert.deepEqual(customerPayment(exchangedOriginal({ delivery: { customerPaid: 0 } })), expected); // payment never recorded
+  assert.deepEqual(customerPayment(exchangedOriginal({ delivery: { customerPaid: 2501 } })), expected); // full COD recorded
+});
+
+test("the exchange display never changes what the courier collected (settlement and reports keep their formulas)", () => {
+  assert.equal(collectedAmount(exchangedOriginal({ delivery: { customerPaid: 0 } })), 2501);
+  assert.equal(collectedAmount(exchangedOriginal({ delivery: { customerPaid: 2501 } })), 2501);
+});
+
+test("before the exchange parcel is delivered the original order keeps its full amounts", () => {
+  const before = exchangedOriginal({ exchangeMoved: undefined, delivery: { customerPaid: 0 } });
+  assert.deepEqual(customerPayment(before), { expected: 2501, paid: 0, due: 2501, state: "unpaid" });
+});
+
+test("a delivery charge that was only partly paid stays partial after the exchange", () => {
+  assert.deepEqual(customerPayment(exchangedOriginal({ delivery: { customerPaid: 5 } })), { expected: 11, paid: 5, due: 6, state: "partial" });
+});

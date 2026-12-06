@@ -424,11 +424,11 @@ export default function OrderDetailsPage() {
                     <input type="number" min={0} step="0.01" value={customerPaid} onChange={(e) => setCustomerPaid(Number(e.target.value))} className="w-48 rounded-lg border px-3 py-2 text-[13px]" style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
                   </label>
                   <button
-                    onClick={() => setCustomerPaid(payment.expected)}
+                    onClick={() => setCustomerPaid(expectedCod(order))}
                     className="focus-ring rounded-xl border px-3 py-2 text-[12.5px] font-medium"
                     style={{ borderColor: "var(--border)", color: "var(--text)" }}
                   >
-                    Full ({formatTaka(payment.expected, 2)})
+                    Full ({formatTaka(expectedCod(order), 2)})
                   </button>
                   <button
                     onClick={() => {

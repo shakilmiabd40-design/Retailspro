@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X, Wallet } from "lucide-react";
 import { useOrders } from "@/lib/orders/store";
 import { useToast } from "@/components/toast";
-import { customerPayment } from "@/lib/orders/utils";
+import { customerPayment, expectedCod } from "@/lib/orders/utils";
 import { formatTaka } from "@/lib/products/utils";
 import type { Order } from "@/lib/orders/types";
 
@@ -84,11 +84,11 @@ export function RecordPaymentModal({
 
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => setAmount(payment.expected)}
+              onClick={() => setAmount(expectedCod(order))}
               className="focus-ring rounded-lg border px-3 py-1.5 text-[12.5px] font-medium"
               style={{ borderColor: "var(--border)", color: "var(--text)" }}
             >
-              Full ({formatTaka(payment.expected, 2)})
+              Full ({formatTaka(expectedCod(order), 2)})
             </button>
             <button
               onClick={() => setAmount(0)}

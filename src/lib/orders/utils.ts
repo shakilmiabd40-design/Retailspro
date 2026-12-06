@@ -184,8 +184,16 @@ export type CustomerPaymentState = "unpaid" | "partial" | "paid";
  */
 export function customerPayment(order: Order): { expected: number; paid: number; due: number; state: CustomerPaymentState } {
   const round = (n: number) => Math.round(n * 100) / 100;
-  const expected = Math.max(0, round(expectedCod(order)));
-  const paid = Math.max(0, round(order.delivery?.customerPaid ?? 0));
+  const moved = order.exchangeMoved ?? 0;
+  // Once an exchange parcel is Delivered, the original order keeps only its delivery charge (the product value
+  // moved to the exchange order), so that is all it bills. Display only: expectedCod() and collectedAmount()
+  // still describe what the courier really collected, so settlement and accounting are unchanged.
+  const expected = Math.max(0, round(expectedCod(order) - moved));
+  let paidRaw = order.delivery?.customerPaid ?? 0;
+  // That original parcel was delivered and its COD went through settlement, so an unrecorded payment means
+  // collected in full (the same fallback collectedAmount() uses); it has paid its delivery charge.
+  if (moved > 0 && order.status === "delivered" && paidRaw <= 0) paidRaw = expectedCod(order);
+  const paid = Math.max(0, round(moved > 0 ? Math.min(paidRaw, expected) : paidRaw));
   const due = Math.max(0, round(expected - paid));
   const state: CustomerPaymentState = paid <= 0 ? "unpaid" : due <= 0 ? "paid" : "partial";
   return { expected, paid, due, state };
