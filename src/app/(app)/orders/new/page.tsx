@@ -11,7 +11,7 @@ import { useToast } from "@/components/toast";
 import { formatTaka } from "@/lib/products/utils";
 import { useAutoGeo } from "@/lib/orders/use-auto-geo";
 import { parseContactDetails } from "@/lib/orders/contact-details";
-import { productSubtotal, totalDiscount } from "@/lib/orders/utils";
+import { defaultExchangeCredit, productSubtotal, totalDiscount } from "@/lib/orders/utils";
 import { availableToAdd } from "@/lib/pos/use-cart";
 import { CustomerHistoryWarning } from "@/components/orders/customer-history-warning";
 import { OrderProductPicker } from "@/components/orders/order-product-picker";
@@ -71,7 +71,7 @@ export default function CreateOrderPage() {
   function chooseExchangeOrder(o: Order) {
     setExchangeOriginal(o);
     setExchangeQuery("");
-    setExchangeCredit(Math.max(0, productSubtotal(o) - totalDiscount(o)));
+    setExchangeCredit(defaultExchangeCredit(o));
     setCustomerName((v) => v || o.customerName);
     setPhone((v) => v || o.phone);
     setAltPhone((v) => v || o.altPhone || "");
@@ -201,7 +201,7 @@ export default function CreateOrderPage() {
                 Remove
               </button>
             </div>
-            <Field label="Credit for returned goods (৳) — already paid on the original order">
+            <Field label="Credit for returned goods (৳) — paid on the original order, minus the courier delivery charge it kept">
               <input type="number" min={0} value={exchangeCredit} onChange={(e) => setExchangeCredit(Math.max(0, Number(e.target.value) || 0))} className={inputClass} style={inputStyle} />
             </Field>
             <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>

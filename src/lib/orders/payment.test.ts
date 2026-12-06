@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collectedAmount, customerPayment } from "./utils";
+import { collectedAmount, customerPayment, defaultExchangeCredit } from "./utils";
 import type { Order } from "./types";
 
 function order(over: Partial<Order> = {}): Order {
@@ -75,4 +75,21 @@ test("before the exchange parcel is delivered the original order keeps its full 
 
 test("a delivery charge that was only partly paid stays partial after the exchange", () => {
   assert.deepEqual(customerPayment(exchangedOriginal({ delivery: { customerPaid: 5 } })), { expected: 11, paid: 5, due: 6, state: "partial" });
+});
+
+test("default exchange credit = what the customer paid minus the courier delivery charge (৳2,501 − ৳155 = ৳2,346)", () => {
+  const base = exchangedOriginal({ exchangedTo: undefined, exchangeMoved: undefined });
+  const withCourier = (forwardCost: number, customerPaid: number) =>
+    ({ ...base, courier: { ...base.courier, forwardCost }, delivery: { customerPaid } }) as Order;
+
+  assert.equal(defaultExchangeCredit(withCourier(155, 2501)), 2346);
+  assert.equal(defaultExchangeCredit(withCourier(155, 0)), 2346); // payment never recorded: delivered counts as collected in full
+  assert.equal(defaultExchangeCredit(withCourier(0, 2501)), 2490); // courier cost not known yet: capped at the goods' value
+  assert.equal(defaultExchangeCredit(withCourier(5, 2501)), 2490); // the shop never keeps less than the goods are worth
+  assert.equal(defaultExchangeCredit(withCourier(5000, 2501)), 0); // never negative
+});
+
+test("with ৳2,346 moved, the original keeps its ৳155 delivery charge: it bills and has paid ৳155", () => {
+  assert.deepEqual(customerPayment(exchangedOriginal({ exchangeMoved: 2346, delivery: { customerPaid: 2501 } })), { expected: 155, paid: 155, due: 0, state: "paid" });
+  assert.deepEqual(customerPayment(exchangedOriginal({ exchangeMoved: 2346, delivery: { customerPaid: 0 } })), { expected: 155, paid: 155, due: 0, state: "paid" });
 });

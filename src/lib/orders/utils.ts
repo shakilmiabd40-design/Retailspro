@@ -175,6 +175,17 @@ export function collectedAmount(order: Order): number {
   return 0;
 }
 
+/**
+ * Default credit when exchanging a Delivered order: what the customer paid on it, minus the courier delivery charge
+ * that parcel cost (the original order keeps that), and never more than the goods' value. It is only the form's
+ * starting value; staff can still edit it. Example: paid ৳2,501, courier ৳155 → ৳2,346 moves to the exchange parcel.
+ */
+export function defaultExchangeCredit(original: Order): number {
+  const goods = Math.max(0, productSubtotal(original) - totalDiscount(original));
+  const credit = collectedAmount(original) - (original.courier?.forwardCost ?? 0);
+  return Math.max(0, Math.min(goods, Math.round(credit * 100) / 100));
+}
+
 export type CustomerPaymentState = "unpaid" | "partial" | "paid";
 
 /**
