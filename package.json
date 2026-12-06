@@ -10,6 +10,7 @@
     "db:setup": "node scripts/setup-db.mjs",
     "db:reset": "node scripts/setup-db.mjs --reset",
     "db:backup": "node scripts/backup-db.mjs",
+    "db:migrate": "node scripts/migrate-db.mjs",
     "check:dashboard": "npx --yes tsx --conditions=react-server scripts/dashboard-diff.check.ts",
     "check:profit": "npx --yes tsx --conditions=react-server scripts/profit-compare.check.ts",
     "check:finance": "npx --yes tsx --conditions=react-server scripts/finance-agreement.check.ts",

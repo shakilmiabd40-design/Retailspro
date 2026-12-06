@@ -1,4 +1,4 @@
-// Creates (or upgrades) the RetailPro tables in your Postgres database — Neon, Aiven, or any other.
+// Creates (or upgrades) the RetailPro tables in your Postgres database — Supabase, Neon, Aiven, or any other.
 //
 //   npm run db:setup            create tables (safe to re-run; never deletes data)
 //   npm run db:reset -- --yes   DROP every RetailPro table, then recreate them (deletes ALL app data & users)
@@ -38,7 +38,7 @@ function sslFor(host) {
   const explicit = process.env.DATABASE_SSL_REJECT_UNAUTHORIZED;
   if (explicit === "false") return { rejectUnauthorized: false };
   if (explicit === "true") return { rejectUnauthorized: true };
-  if (/\.(aivencloud\.com|aiven\.io)$/i.test(host)) return { rejectUnauthorized: false };
+  if (/\.(aivencloud\.com|aiven\.io|supabase\.co|supabase\.com)$/i.test(host)) return { rejectUnauthorized: false };
   return { rejectUnauthorized: true };
 }
 
@@ -50,7 +50,7 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (!url || url.includes("REPLACE-WITH-YOUR-HOST") || url.includes("REPLACE_WITH_YOUR_PASSWORD")) {
     console.error("\n❌ DATABASE_URL isn't set (or is still the placeholder).");
-    console.error("   Put your Neon or Aiven connection string in .env.local, then run this again.\n");
+    console.error("   Put your Supabase, Neon or Aiven connection string in .env.local, then run this again.\n");
     process.exit(1);
   }
 
@@ -106,7 +106,7 @@ async function main() {
     );
   } catch (err) {
     console.error("\n❌ Setup failed:", err instanceof Error ? err.message : err);
-    console.error("   Check DATABASE_URL (copy it fresh from Neon / Aiven) and the DATABASE_SSL* variables in .env.example.\n");
+    console.error("   Check DATABASE_URL (copy it fresh from Supabase / Neon / Aiven) and the DATABASE_SSL* variables in .env.example.\n");
     process.exitCode = 1;
   } finally {
     await pool.end();

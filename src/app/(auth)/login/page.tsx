@@ -27,11 +27,11 @@ function Code({ children }: { children: React.ReactNode }) {
 
 function NotReady({ status }: { status: Status }) {
   return (
-    <AuthCard brand={status.shopName?.trim() || FALLBACK_SHOP_NAME} title={status.configured ? (status.unreachable ? "Can't reach the database" : "Database not set up yet") : "Connect your database"} subtitle="This app stores everything in PostgreSQL — Neon, Aiven or any other provider.">
+    <AuthCard brand={status.shopName?.trim() || FALLBACK_SHOP_NAME} title={status.configured ? (status.unreachable ? "Can't reach the database" : "Database not set up yet") : "Connect your database"} subtitle="This app stores everything in PostgreSQL — Supabase, Neon, Aiven or any other provider.">
       {!status.configured ? (
         <ol className="list-decimal space-y-3 pl-5 text-[13px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
           <li>
-            Copy your connection string from the Neon or Aiven console and put it in <b style={{ color: "var(--text)" }}>.env.local</b>:
+            Copy your connection string from the Supabase, Neon or Aiven console and put it in <b style={{ color: "var(--text)" }}>.env.local</b>:
             <div className="mt-1.5">
               <Code>DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require</Code>
             </div>
@@ -43,7 +43,7 @@ function NotReady({ status }: { status: Status }) {
         </ol>
       ) : status.unreachable ? (
         <p className="text-[13px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-          The server couldn&apos;t connect to your database. Check that <b style={{ color: "var(--text)" }}>DATABASE_URL</b> is correct and that the database allows connections from this server. For Aiven you can also set <b style={{ color: "var(--text)" }}>DATABASE_CA_CERT</b>.
+          The server couldn&apos;t connect to your database. Check that <b style={{ color: "var(--text)" }}>DATABASE_URL</b> is correct and that the database allows connections from this server. For Supabase use the transaction pooler string; for Aiven or Supabase you can also set <b style={{ color: "var(--text)" }}>DATABASE_CA_CERT</b> to verify TLS.
         </p>
       ) : (
         <div className="space-y-2 text-[13px]" style={{ color: "var(--text-muted)" }}>

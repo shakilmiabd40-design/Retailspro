@@ -3,18 +3,20 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 
 /**
  * One PostgreSQL pool for the whole server, configured from DATABASE_URL.
- * Works with Neon, Aiven or any other Postgres — only the connection string differs:
+ * Works with Supabase, Neon, Aiven or any other Postgres — only the connection string differs:
  *
+ *   Supabase (transaction pooler, IPv4, best for serverless):
+ *     postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-REGION.pooler.supabase.com:6543/postgres?sslmode=require
  *   Neon : postgresql://USER:PASSWORD@ep-xxxx-pooler.REGION.aws.neon.tech/DB?sslmode=require
  *   Aiven: postgres://avnadmin:PASSWORD@HOST.aivencloud.com:PORT/defaultdb?sslmode=require
  *
  * TLS is decided here instead of being left to `pg`'s connection-string parsing, which has
  * changed behaviour between versions:
  *   DATABASE_SSL=disable                  plain TCP (local Postgres only)
- *   DATABASE_CA_CERT=<PEM>                verify the server against this CA (recommended for Aiven)
+ *   DATABASE_CA_CERT=<PEM>                verify the server against this CA (recommended for Aiven/Supabase)
  *   DATABASE_SSL_REJECT_UNAUTHORIZED=false  encrypt but skip certificate verification
- * With none of these: Neon & other public-CA hosts are fully verified; *.aivencloud.com (whose CA
- * isn't in Node's trust store) is encrypted but not verified, and a warning is logged once.
+ * With none of these: Neon & other public-CA hosts are fully verified; Aiven and Supabase hosts
+ * (whose CAs aren't in Node's trust store) are encrypted but not verified, and a warning is logged once.
  */
 
 declare global {
@@ -91,10 +93,10 @@ function sslFor(host: string) {
   if (explicit === "false") return { rejectUnauthorized: false };
   if (explicit === "true") return { rejectUnauthorized: true };
 
-  if (/\.(aivencloud\.com|aiven\.io)$/i.test(host)) {
+  if (/\.(aivencloud\.com|aiven\.io|supabase\.co|supabase\.com)$/i.test(host)) {
     if (!globalThis.__inventoryProPoolWarned) {
       globalThis.__inventoryProPoolWarned = true;
-      console.warn("[db] Aiven connection is encrypted but the server certificate isn't verified. Set DATABASE_CA_CERT to your service's CA certificate to verify it.");
+      console.warn("[db] The database connection is encrypted but the server certificate isn't verified. Set DATABASE_CA_CERT to your provider's CA certificate to verify it.");
     }
     return { rejectUnauthorized: false };
   }
@@ -113,8 +115,8 @@ export function getPool(): Pool {
       database: url.pathname.replace(/^\//, "") || undefined,
       ssl: sslFor(url.hostname),
       // Small on purpose: every server instance (each serverless function, each dev/prod process) keeps its own pool,
-      // and hosted databases allow few connections in total (Aiven free = 20, some reserved for Aiven itself).
-      // One per instance leaves room for ~15 concurrent instances; set DATABASE_POOL_MAX=1 on serverless.
+      // and hosted databases cap connections (Aiven free = 20, some reserved by the provider; Supabase's pooler
+      // fans many app connections onto a few real ones). Set DATABASE_POOL_MAX=1 on serverless.
       max: Number(process.env.DATABASE_POOL_MAX ?? 1),
       // Close idle connections quickly. On a serverless host the instance is frozen between requests and a
       // frozen instance never runs its timers, so a connection that is only closed "after N ms idle" stays
@@ -130,7 +132,7 @@ export function getPool(): Pool {
       // Lets the process exit (and the connection close) when nothing is using the pool. Without this the
       // pool's idle timer keeps the event loop alive and the connection is never given back.
       allowExitOnIdle: true,
-      // Shows up in Aiven's connection inspector, so it's obvious which instance holds the slots.
+      // Shows up in the provider's connection inspector, so it's obvious which instance holds the slots.
       application_name: process.env.VERCEL_GIT_COMMIT_SHA ? `retailspro-${process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)}` : "retailspro",
     });
     globalThis.__inventoryProPool.on("error", (err) => console.error("[db] idle client error", err.message));

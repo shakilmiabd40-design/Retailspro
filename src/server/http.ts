@@ -69,7 +69,7 @@ export function errorResponse(err: unknown): NextResponse {
     return NextResponse.json({ error: err.code, message: err.message, ...err.extra }, { status: err.status, headers: { "Cache-Control": "no-store" } });
   }
   if (err instanceof DbNotConfiguredError) {
-    return NextResponse.json({ error: "db_not_configured", message: "DATABASE_URL is not set. Add your Neon or Aiven connection string to .env.local." }, { status: 503 });
+    return NextResponse.json({ error: "db_not_configured", message: "DATABASE_URL is not set. Add your Supabase, Neon or Aiven connection string to .env.local." }, { status: 503 });
   }
   if (isDbBusyError(err)) {
     console.error("[db] out of connection slots — too many server instances/tabs sharing this database. See README → Database connections.");

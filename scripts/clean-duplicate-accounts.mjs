@@ -36,7 +36,7 @@ function sslFor(host) {
   const ca = process.env.DATABASE_CA_CERT;
   if (ca) return { ca: ca.replace(/\\n/g, "\n"), rejectUnauthorized: true };
   if (process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "false") return { rejectUnauthorized: false };
-  if (/\.(aivencloud\.com|aiven\.io)$/i.test(host)) return { rejectUnauthorized: false };
+  if (/\.(aivencloud\.com|aiven\.io|supabase\.co|supabase\.com)$/i.test(host)) return { rejectUnauthorized: false };
   return { rejectUnauthorized: true };
 }
 

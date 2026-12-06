@@ -123,7 +123,7 @@ function BackupSection() {
   const counts = pending ? Object.entries(pending.collections).map(([k, v]) => `${v.length} ${k.replace("_", " ")}`).join(", ") : "";
 
   return (
-    <Section title="Backup & restore" description="Products, orders, suppliers, settings and the other shop data live in your PostgreSQL database. Download a JSON copy regularly and before big changes. Users, roles and passwords aren't part of it — your database provider's own backups (Neon / Aiven) cover those.">
+    <Section title="Backup & restore" description="Products, orders, suppliers, settings and the other shop data live in your PostgreSQL database. Download a JSON copy regularly and before big changes. Users, roles and passwords aren't part of it — your database provider's own backups (Supabase / Neon / Aiven) cover those.">
       <div className="flex flex-wrap gap-2">
         <GhostButton onClick={download} disabled={busy}>
           <Download size={15} />

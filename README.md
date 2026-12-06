@@ -2,14 +2,14 @@
 
 An inventory, sales and courier-settlement system for a shoe shop: products & stock, orders
 through delivery, suppliers & purchase orders, returns, warranty, reports, and a full Settings
-module — with **sign-in, roles & permissions**, and all data in **PostgreSQL (Neon or Aiven)**.
+module — with **sign-in, roles & permissions**, and all data in **PostgreSQL (Supabase, Neon or Aiven)**.
 
 ## Stack
 
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript
 - **Styling:** Tailwind CSS v4 with CSS-variable design tokens (dark/light theme)
 - **Charts / icons / theme:** Recharts, lucide-react, next-themes
-- **Database:** PostgreSQL via `pg` (no ORM) — Neon, Aiven or any Postgres; only `DATABASE_URL` differs
+- **Database:** PostgreSQL via `pg` (no ORM) — Supabase, Neon, Aiven or any Postgres; only `DATABASE_URL` differs
 - **Auth:** email/username + password (scrypt), server-side sessions in the database, HTTP-only cookie
 
 ## Quick start
@@ -39,14 +39,28 @@ and suppliers). Everyone else is added later under **Settings → Users & Roles*
 3. Optional but recommended: download the service's CA certificate and set `DATABASE_CA_CERT`
    so the server certificate is verified. Without it the connection is encrypted but unverified.
 
+### Supabase
+
+1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard).
+2. **Connect → Transaction pooler** (port `6543`) → copy it into `DATABASE_URL`.
+   The user is `postgres.PROJECT_REF` (not plain `postgres`) and the host looks like
+   `aws-0-REGION.pooler.supabase.com`. Transaction mode is IPv4 and gives the connection
+   back after each transaction, which suits Vercel/serverless.
+3. For a one-time copy from another provider use the **Session pooler** (port `5432`) or
+   **Direct connection** instead — see [Moving an existing database](#moving-an-existing-database-to-supabase).
+4. Optional: **Database settings → SSL configuration** → download the certificate and set
+   `DATABASE_CA_CERT` so TLS is verified. Without it the connection is encrypted but unverified.
+
 Other variables (all optional) are documented in `.env.example`: `DATABASE_SSL`, `DATABASE_CA_CERT`,
-`DATABASE_SSL_REJECT_UNAUTHORIZED`, `DATABASE_POOL_MAX`, `SETUP_TOKEN`, `AUTH_COOKIE_SECURE`.
+`DATABASE_SSL_REJECT_UNAUTHORIZED`, `DATABASE_POOL_MAX`, `SETUP_TOKEN`, `AUTH_COOKIE_SECURE`,
+`SOURCE_DATABASE_URL` and `MIGRATION_DATABASE_URL` (the last two are only used by the one-time move).
 
 ### Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run db:setup` | Creates / upgrades the tables from `db/schema.sql`. Never deletes data. |
+| `npm run db:migrate -- --yes` | Copies every `app_*` table from `SOURCE_DATABASE_URL` to `DATABASE_URL` (one-time provider move; **replaces** the target's app tables). Use `--dry-run` first. |
 | `npm run db:reset -- --yes` | **Drops** every Inventory Pro table and recreates them (all data and users are lost). |
 
 If your database still has the old `customers` / `products` / `orders` demo tables from an earlier
@@ -57,9 +71,10 @@ version of this project, they are no longer used and can be dropped.
 - **The login page says "Connect your database" / "Database not set up yet"** — `DATABASE_URL` is missing,
   or `npm run db:setup` hasn't been run against it.
 - **"Can't reach the database"** — check the host and port were copied exactly; check the provider allows
-  connections from your machine / server (Aiven: *Allowed IP addresses*).
-- **`self-signed certificate in certificate chain`** — Aiven's CA isn't in Node's trust store. Leave `DATABASE_CA_CERT`
-  unset (the default encrypts without verifying) or set it to the CA certificate from the Aiven console.
+  connections from your machine / server (Supabase: *Database settings → Network restrictions*; Aiven: *Allowed IP addresses*).
+  On Supabase, use the **Transaction pooler** string for the app (the direct connection is IPv6-only unless you add IPv4).
+- **`self-signed certificate in certificate chain`** — the provider's CA isn't in Node's trust store. Leave `DATABASE_CA_CERT`
+  unset (the default encrypts without verifying) or set it to the CA certificate from the Supabase/Aiven console.
 - **`password authentication failed`** — the password changes if you reset credentials in the provider console; copy the string again.
 - **Works locally but not on Vercel** — add the same variables under Project → Settings → Environment Variables and redeploy.
 - **Locked out** — a Super Admin can reset your password under Settings → Users & Roles. If the only Super Admin is locked
@@ -104,9 +119,42 @@ Users, roles, sessions and the audit log are ordinary relational tables (`app_us
 
 - **Settings → Data → Backup** downloads every product, order, supplier, setting… as one JSON file (Super Admin). **Restore**
   replaces the database's business data with a backup. Users, roles and passwords are not part of it — use your provider's
-  own backups (Neon and Aiven both provide point-in-time recovery) for a full database restore.
+  own backups (Supabase, Neon and Aiven all provide point-in-time recovery) for a full database restore.
 - If this browser still holds data from the earlier `localStorage` version, **Settings → Data** offers a one-time
   **Move this browser's old data into the database**.
+
+## Moving an existing database to Supabase
+
+`npm run db:migrate` copies every `app_*` table — business records, settings, users, roles,
+sessions, audit log, counters, API keys and webhooks — from one Postgres to another. The
+source is opened read-only; the target's app tables are replaced. Ask staff to stop using the
+app (and close its tabs) while the final copy runs — anything written to the old database after
+the snapshot is not copied.
+
+1. Put both connection strings in `.env.local`:
+
+   ```bash
+   SOURCE_DATABASE_URL=postgres://...      # old database (e.g. the Aiven Service URI)
+   DATABASE_URL=postgresql://...           # new database (Supabase Transaction pooler)
+   # optional: use Supabase's Session pooler/direct connection for the copy itself
+   MIGRATION_DATABASE_URL=postgresql://...pooler.supabase.com:5432/postgres
+   ```
+
+2. Preview without writing anything: `npm run db:migrate -- --dry-run`
+3. Copy: `npm run db:migrate -- --yes`
+
+   The script runs `db/schema.sql` on the target, truncates every target `app_*` table,
+   copies the source tables in dependency order inside one transaction, resets identity
+   sequences (so ORD-/PO- numbers continue correctly) and compares row counts. If anything
+   fails, the target transaction rolls back.
+
+4. Update the deployment's `DATABASE_URL` (Vercel → Settings → Environment Variables) to the
+   Supabase Transaction pooler string and redeploy. Keep the old database untouched until you
+   have signed in and checked a few screens.
+
+On Supabase, `db/schema.sql` also revokes the public `anon`/`authenticated` roles from every
+`app_*` table, so the Supabase anon key cannot read users, password hashes or business data
+through the REST API. The app connects as the table owner (`postgres`), so it keeps full access.
 
 ## Project structure
 
@@ -133,8 +181,9 @@ scripts/setup-db.mjs                npm run db:setup / db:reset
 
 1. Push the repo to GitHub and import it at [vercel.com/new](https://vercel.com/new) (Next.js is auto-detected).
 2. Add `DATABASE_URL` (and optionally `DATABASE_CA_CERT`, `SETUP_TOKEN`, `DATABASE_POOL_MAX=1`) under
-   **Settings → Environment Variables**. On Neon use the **pooled** connection string; on Aiven use an Aiven
-   connection pool (PgBouncer) string — see "Database connections" below. Set `DATABASE_POOL_MAX=1` on Vercel.
+   **Settings → Environment Variables**. On Supabase use the **Transaction pooler** (port `6543`) string; on Neon
+   use the **pooled** string; on Aiven use an Aiven connection pool (PgBouncer) string — see "Database connections"
+   below. Set `DATABASE_POOL_MAX=1` on Vercel.
 3. Run `npm run db:setup` once from your machine with the same `DATABASE_URL` in `.env.local`.
 4. Deploy, open the site, and create the first Super Admin.
 
@@ -174,9 +223,9 @@ and receive **signed webhooks** when an order's status or a product's stock chan
 
 ## Database connections ("remaining connection slots are reserved…" / "too many connections")
 
-That error means the database ran out of connections. Hosted Postgres allows only a few in total (Aiven free = 20, and Aiven
-keeps some for itself), and **every server instance keeps its own pool** — on Vercel each serverless function instance is one,
-and each open tab keeps polling.
+That error means the database ran out of connections. Hosted Postgres caps connections (Aiven free = 20, and Aiven keeps
+some for itself; Supabase offers a pooler for exactly this), and **every server instance keeps its own pool** — on Vercel
+each serverless function instance is one, and each open tab keeps polling.
 
 What the app does about it:
 
@@ -191,14 +240,16 @@ What the app does about it:
 
 If you still see it regularly, the app is sharing the database with more instances than the plan allows:
 
-1. **Use Aiven's built-in connection pooler (best fix).** Aiven console → your service → *Connection pools* → *Add pool*
-   (mode **Transaction**, size 10–15). Use that pool's connection string as `DATABASE_URL`. Many app connections then share a few real ones.
+1. **Use the provider's connection pooler (best fix).** On Supabase use the **Transaction pooler** (port `6543`) string as
+   `DATABASE_URL`; it is IPv4 and shares a few real connections across many app instances. On Aiven: *Connection pools* →
+   *Add pool* (mode **Transaction**, size 10–15) and use that pool's string.
 2. Set `DATABASE_POOL_MAX=1` on serverless hosts (Vercel/Netlify) in the environment, or 2 on a single server.
 3. Old idle connections from dev servers or other deployments also count — stop unused ones (a local `npm run dev` left
    running against the same database holds its own pool).
-4. Upgrade the database plan for more connection slots (Aiven: service parameters → `max_connections`).
-5. Check who is holding the slots: Aiven console → your service → *Users* shows every connection with its
-   `application_name` (the app tags its connections `retailspro`).
+4. Upgrade the database plan for more connection slots (Aiven: service parameters → `max_connections`; Supabase: a larger
+   compute add-on).
+5. Check who is holding the slots: Supabase *Database settings → Database connections* and Aiven *Users* show every
+   connection with its `application_name` (the app tags its connections `retailspro`).
 
 ## Accounting module
 

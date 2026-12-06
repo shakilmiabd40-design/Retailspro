@@ -33,6 +33,27 @@ npm run db:backup -- --out D:\somewhere\retailpro.json
 
 > `db:reset` is the only destructive command. Everything else is additive or read-only.
 
+## Move everything to another Postgres provider
+
+Use `db:migrate` to copy every `app_*` table (including users, roles, sessions and
+the audit log) from one database to another. It reads the old database only and
+replaces the new database's app tables.
+
+```powershell
+# .env.local
+# SOURCE_DATABASE_URL=<old database>
+# DATABASE_URL=<new database>          # e.g. Supabase transaction pooler
+# MIGRATION_DATABASE_URL=<optional>    # e.g. Supabase session pooler/direct for the copy
+
+npm run db:migrate -- --dry-run         # report sizes/counts, change nothing
+npm run db:migrate -- --yes             # create schema + copy + verify row counts
+```
+
+The script creates `db/schema.sql` on the target, copies in dependency order inside
+one transaction, resets identity sequences and compares row counts. If it fails,
+the target transaction rolls back and the source is untouched. See the README's
+"Moving an existing database to Supabase" section for the full checklist.
+
 ## Restore
 
 There is no one-click restore, because the restore has to respect the app's

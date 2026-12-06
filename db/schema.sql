@@ -1,4 +1,4 @@
--- RetailPro schema (PostgreSQL 13+; works on Neon, Aiven or any Postgres).
+-- RetailPro schema (PostgreSQL 13+; works on Supabase, Neon, Aiven or any Postgres).
 -- Safe to run repeatedly:  npm run db:setup
 --
 -- Business data is stored as JSON documents so the app's existing business rules
@@ -299,3 +299,29 @@ create index if not exists app_records_pos_returns_created_idx
   on app_records ((data->>'createdAt')) where collection = 'pos_returns';
 create index if not exists app_ad_spend_campaign_idx
   on app_ad_spend (lower(campaign_name), spend_date desc);
+
+-- ── Supabase: keep the app tables off the public Data API ──────────────────
+-- The app connects as the database owner (the `postgres` role), which keeps full access.
+-- Supabase's public `anon` / `authenticated` roles (used by the anon key and PostgREST)
+-- must not be able to read users, password hashes, sessions, audit rows or business data.
+-- Those roles only exist on Supabase, so this block is a no-op on other providers.
+do $$
+declare
+  t record;
+begin
+  for t in
+    select tablename from pg_tables
+     where schemaname = 'public' and left(tablename, 4) = 'app_'
+  loop
+    begin
+      if exists (select 1 from pg_roles where rolname = 'anon') then
+        execute format('revoke all on table public.%I from anon', t.tablename);
+      end if;
+      if exists (select 1 from pg_roles where rolname = 'authenticated') then
+        execute format('revoke all on table public.%I from authenticated', t.tablename);
+      end if;
+    exception when insufficient_privilege then
+      raise notice 'Could not revoke public role access from %: %', t.tablename, sqlerrm;
+    end;
+  end loop;
+end $$;
