@@ -15,6 +15,7 @@ import type { JournalEntry, ChartOfAccount, AccountingPeriod } from "@/lib/accou
 import { assertJournalMutation } from "@/server/accounting/guards";
 import { postAccountingChanges, type AccountingChanges } from "@/server/accounting/auto-post";
 import { sendNewOrderNotificationEmail } from "@/server/order-notification-email";
+import { checkLowStockPush, pushNewOrder } from "@/server/push/events";
 
 export const dynamic = "force-dynamic";
 
@@ -306,6 +307,12 @@ export const POST = route(async (req) => {
 
   if (newOrderNotifications.length) {
     after(() => Promise.all(newOrderNotifications.map((order) => sendNewOrderNotificationEmail(order))).catch((e) => console.error("[notifications] new-order email handler failed", e)));
+    after(() => Promise.all(newOrderNotifications.map((order) => pushNewOrder(order))).catch((e) => console.error("[push] new-order push failed", e)));
+  }
+
+  // Orders, products and purchase orders are what move stock levels; anything else never needs the check.
+  if (["orders", "products", "purchase_orders"].some((name) => collections[name] && ((collections[name].upserts?.length ?? 0) > 0 || (collections[name].deletes?.length ?? 0) > 0))) {
+    after(() => checkLowStockPush().catch((e) => console.error("[push] low-stock check failed", e)));
   }
 
   return json({ ok: true, versions, documents: docVersions, revs });

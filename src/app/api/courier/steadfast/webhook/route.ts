@@ -3,6 +3,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { tx } from "@/server/db";
 import { deliverDue } from "@/server/publicapi/webhooks";
 import { handleOrderStatusWhatsAppNotification } from "@/server/whatsapp";
+import { pushCourierUpdate, checkLowStockPush } from "@/server/push/events";
 import { applyStatusToOrder, loadOrderForConsignment, recordSteadfastCancelRequest } from "@/server/courier/apply-steadfast-status";
 
 export const dynamic = "force-dynamic";
@@ -190,6 +191,8 @@ export async function POST(req: NextRequest) {
     if (result.whatsapp) {
       const { prev, next } = result.whatsapp;
       after(() => handleOrderStatusWhatsAppNotification(prev, next).catch((e) => console.error("[WhatsApp] notification failed", e)));
+      after(() => pushCourierUpdate(next).catch((e) => console.error("[push] courier push failed", e)));
+      after(() => checkLowStockPush().catch((e) => console.error("[push] low-stock check failed", e)));
     }
 
     console.log(

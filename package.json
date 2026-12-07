@@ -21,6 +21,7 @@
     "test:accounting-gl": "npx --yes tsx --test --conditions=react-server src/lib/accounting/fifo.test.ts src/server/accounting/guards.test.ts",
     "test:barcode": "npx --yes tsx --test src/lib/settings/barcode.test.ts",
     "test:geo": "npx --yes tsx --test src/lib/orders/geo.test.ts",
+    "test:push": "npx --yes tsx --test src/server/push/rules.test.ts",
     "test:status-flow": "npx --yes tsx --test src/lib/orders/status-flow.test.ts",
     "test:auth": "npx --yes tsx --test --conditions=react-server src/server/auth.test.ts",
     "test:access": "npx --yes tsx --test --conditions=react-server src/server/collections.test.ts",
@@ -37,6 +38,7 @@
     "test:db": "npx --yes tsx --test --conditions=react-server src/server/db.test.ts"
   },
   "dependencies": {
+    "@types/web-push": "^3.6.4",
     "clsx": "^2.1.1",
     "fflate": "^0.8.3",
     "lucide-react": "^1.46.0",
@@ -47,7 +49,8 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "recharts": "^3.10.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

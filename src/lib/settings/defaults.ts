@@ -153,10 +153,11 @@ export const DEFAULT_SETTINGS: SettingsData = {
   },
   notifications: {
     events: {
-      lowStock: { enabled: true, inApp: true, email: false, sms: false, roleIds: ["role-super-admin", "role-manager", "role-inventory"] },
-      newOrder: { enabled: true, inApp: true, email: false, sms: false, roleIds: ["role-super-admin", "role-manager", "role-sales"] },
-      returnRequest: { enabled: true, inApp: true, email: false, sms: false, roleIds: ["role-super-admin", "role-manager"] },
-      settlementReminder: { enabled: false, inApp: true, email: false, sms: false, roleIds: ["role-super-admin", "role-accounts"] },
+      lowStock: { enabled: true, inApp: true, email: false, sms: false, push: false, roleIds: ["role-super-admin", "role-manager", "role-inventory"] },
+      newOrder: { enabled: true, inApp: true, email: false, sms: false, push: false, roleIds: ["role-super-admin", "role-manager", "role-sales"] },
+      courierUpdate: { enabled: true, inApp: false, email: false, sms: false, push: false, roleIds: ["role-super-admin", "role-manager"] },
+      returnRequest: { enabled: true, inApp: true, email: false, sms: false, push: false, roleIds: ["role-super-admin", "role-manager"] },
+      settlementReminder: { enabled: false, inApp: true, email: false, sms: false, push: false, roleIds: ["role-super-admin", "role-accounts"] },
     },
   },
   security: {

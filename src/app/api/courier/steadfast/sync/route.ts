@@ -6,6 +6,7 @@ import { requireAuth } from "@/server/auth";
 import { deliverDue } from "@/server/publicapi/webhooks";
 import { handleOrderStatusWhatsAppNotification } from "@/server/whatsapp";
 import { getSteadfastConsignment, getSteadfastConsignmentByInvoice, getSteadfastRiderNoteByInvoice } from "@/server/courier/steadfast";
+import { pushCourierUpdate, checkLowStockPush } from "@/server/push/events";
 import { applyStatusToOrder, loadOrderForConsignment } from "@/server/courier/apply-steadfast-status";
 import { normalizeSteadfastStatus } from "@/server/courier/steadfast-status";
 import type { Order } from "@/lib/orders/types";
@@ -78,6 +79,8 @@ export const POST = route(async (req) => {
   if (result.whatsapp) {
     const { prev, next } = result.whatsapp;
     after(() => handleOrderStatusWhatsAppNotification(prev, next).catch((e) => console.error("[WhatsApp] notification failed", e)));
+    after(() => pushCourierUpdate(next).catch((e) => console.error("[push] courier push failed", e)));
+    after(() => checkLowStockPush().catch((e) => console.error("[push] low-stock check failed", e)));
   }
 
   return json({

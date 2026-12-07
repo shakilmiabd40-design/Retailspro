@@ -6,6 +6,7 @@ import { createApiOrder, logSyncFailure, normalizeBdPhone, parseCreateOrder } fr
 import { internalOrderStatuses, toWebsiteOrder } from "@/server/publicapi/serialize";
 import { deliverDue } from "@/server/publicapi/webhooks";
 import { sendNewOrderNotificationEmail } from "@/server/order-notification-email";
+import { checkLowStockPush, pushNewOrder } from "@/server/push/events";
 import type { Order } from "@/lib/orders/types";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,8 @@ export const POST = apiRoute(async (req) => {
     if (!duplicate) {
       after(() => deliverDue().catch((e) => console.error("[webhooks] deliver failed", e)));
       after(() => sendNewOrderNotificationEmail(order).catch((e) => console.error("[notifications] new-order email handler failed", e)));
+      after(() => pushNewOrder(order).catch((e) => console.error("[push] new-order push failed", e)));
+      after(() => checkLowStockPush().catch((e) => console.error("[push] low-stock check failed", e)));
     }
     return ok(toWebsiteOrder(order), { duplicate }, { status: duplicate ? 200 : 201, headers: duplicate ? { "Idempotent-Replayed": "true" } : undefined });
   } catch (err) {

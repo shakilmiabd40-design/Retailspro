@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -6,7 +6,12 @@ import { ThemeProvider } from "@/components/theme-provider";
 export const metadata: Metadata = {
   title: "Inventory Management",
   description: "Inventory & sales dashboard.",
+  applicationName: "RetailsPro",
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "RetailsPro", statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { themeColor: "#f97316" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

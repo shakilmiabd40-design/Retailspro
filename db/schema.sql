@@ -325,3 +325,24 @@ begin
     end;
   end loop;
 end $$;
+
+
+-- ── Phone push notifications (created automatically on first use as well) ───
+create table if not exists app_push_subscriptions (
+  id           bigserial primary key,
+  user_id      text not null references app_users (id) on delete cascade,
+  endpoint     text not null unique,
+  p256dh       text not null,
+  auth         text not null,
+  user_agent   text not null default '',
+  created_at   timestamptz not null default now(),
+  last_sent_at timestamptz
+);
+create index if not exists app_push_subscriptions_user_idx on app_push_subscriptions (user_id);
+
+-- Last stock status pushed per variant, so each drop is announced once.
+create table if not exists app_push_stock_state (
+  variant_id text primary key,
+  status     text not null,
+  updated_at timestamptz not null default now()
+);

@@ -231,7 +231,7 @@ export interface InvoiceSettings {
   print: PrintSettings;
 }
 
-export type NotificationEventKey = "lowStock" | "newOrder" | "returnRequest" | "settlementReminder";
+export type NotificationEventKey = "lowStock" | "newOrder" | "courierUpdate" | "returnRequest" | "settlementReminder";
 
 export type PosPaymentMethodKey = "cash" | "card" | "mobile_banking";
 
@@ -260,6 +260,8 @@ export interface NotificationEventPref {
   inApp: boolean;
   email: boolean;
   sms: boolean;
+  /** Phone / browser push notification (needs the device to have notifications switched on). */
+  push: boolean;
   /** Role ids that receive it. */
   roleIds: string[];
 }
