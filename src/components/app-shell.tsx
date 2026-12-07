@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldAlert, Wrench } from "lucide-react";
@@ -12,6 +12,27 @@ import { useAccess } from "@/lib/settings/access";
 import { moduleLabel, requiredPermission } from "@/lib/settings/permissions";
 import { ACTION_LABELS } from "@/lib/settings/permissions";
 import { SteadfastAutoSync } from "@/components/orders/steadfast-auto-sync";
+
+const SIDEBAR_PREFERENCE_KEY = "retailspro-sidebar-hidden";
+const SIDEBAR_PREFERENCE_EVENT = "retailspro:sidebar-preference";
+
+/** Desktop sidebar visibility lives in localStorage so it survives reloads. */
+function readSidebarPreference() {
+  try {
+    return localStorage.getItem(SIDEBAR_PREFERENCE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function subscribeSidebarPreference(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(SIDEBAR_PREFERENCE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(SIDEBAR_PREFERENCE_EVENT, onChange);
+  };
+}
 
 function MaintenanceScreen() {
   const { settings } = useSettings();
@@ -60,6 +81,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { settings, hydrated } = useSettings();
   const { can, isSuperAdmin, hydrated: accessReady } = useAccess();
   const [navOpen, setNavOpen] = useState(false);
+  const sidebarHidden = useSyncExternalStore(
+    subscribeSidebarPreference,
+    readSidebarPreference,
+    () => false
+  );
+
+  function toggleSidebar() {
+    const next = !readSidebarPreference();
+    try {
+      localStorage.setItem(SIDEBAR_PREFERENCE_KEY, next ? "1" : "0");
+    } catch {
+      // Storage is unavailable; the sidebar keeps its previous state.
+    }
+    window.dispatchEvent(new Event(SIDEBAR_PREFERENCE_EVENT));
+  }
 
   const maintenance = hydrated && settings.company.maintenanceMode;
   if (maintenance && accessReady && !isSuperAdmin) return <MaintenanceScreen />;
@@ -70,9 +106,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen" style={{ background: "var(--bg)" }}>
       <SteadfastAutoSync />
-      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
+      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} desktopHidden={sidebarHidden} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenuClick={() => setNavOpen(true)} />
+        <Topbar
+          onMenuClick={() => setNavOpen(true)}
+          sidebarHidden={sidebarHidden}
+          onSidebarToggle={toggleSidebar}
+        />
         {maintenance && (
           <div className="no-print flex items-center gap-2 px-3 py-2 text-[12.5px] font-medium sm:px-5" style={{ background: "var(--brand-tint-bg)", color: "var(--brand-strong)", borderBottom: "1px solid var(--brand-tint-border)" }}>
             <Wrench size={14} className="shrink-0" />

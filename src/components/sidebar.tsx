@@ -70,7 +70,15 @@ type NavItem = {
   children?: NavChild[];
 };
 
-export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
+export function Sidebar({
+  open = false,
+  onClose,
+  desktopHidden = false,
+}: {
+  open?: boolean;
+  onClose?: () => void;
+  desktopHidden?: boolean;
+}) {
   const pathname = usePathname();
   const { statusCounts } = useOrders();
   const [serverOrderCounts, setServerOrderCounts] = useState<Record<string, number> | null>(null);
@@ -381,9 +389,12 @@ export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: (
 
   return (
     <>
-      {/* Desktop: always-visible static sidebar */}
+      {/* Desktop: static sidebar, collapsible from the Topbar */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r h-screen sticky top-0 px-4 py-5"
+        className={clsx(
+          "lg:w-64 lg:shrink-0 border-r h-screen sticky top-0 px-4 py-5",
+          desktopHidden ? "hidden" : "hidden lg:flex lg:flex-col"
+        )}
         style={{ background: "var(--sidebar-bg)", borderColor: "var(--border)" }}
       >
         {brand}

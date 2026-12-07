@@ -2,7 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, X, Package, ShoppingCart, Truck, SlidersHorizontal } from "lucide-react";
+import {
+  Menu,
+  Search,
+  X,
+  Package,
+  ShoppingCart,
+  Truck,
+  SlidersHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationBell } from "./notifications/notification-bell";
 import { UserMenu } from "./user-menu";
@@ -10,7 +20,15 @@ import { SyncStatus } from "./sync-status";
 import { MailShortcut } from "./mail-shortcut";
 import { api } from "@/lib/persist/api";
 
-export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
+export function Topbar({
+  onMenuClick,
+  sidebarHidden = false,
+  onSidebarToggle,
+}: {
+  onMenuClick?: () => void;
+  sidebarHidden?: boolean;
+  onSidebarToggle?: () => void;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
@@ -93,6 +111,17 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
         style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }}
       >
         <Menu size={18} />
+      </button>
+
+      <button
+        onClick={onSidebarToggle}
+        aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+        title={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+        aria-pressed={!sidebarHidden}
+        className="focus-ring hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border lg:flex"
+        style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }}
+      >
+        {sidebarHidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
       </button>
 
       <div ref={boxRef} className="relative min-w-0 flex-1 sm:max-w-sm">
