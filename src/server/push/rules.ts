@@ -11,6 +11,21 @@ export interface PushPayload {
   tag?: string;
 }
 
+/** Which browser vendor's push service an endpoint belongs to, for readable diagnostics. */
+export function pushServiceName(endpoint: string): string {
+  let host = "";
+  try {
+    host = new URL(endpoint).hostname;
+  } catch {
+    return "unknown";
+  }
+  if (host.endsWith("push.services.mozilla.com") || host.endsWith("push.mozilla.com")) return "Firefox (Mozilla)";
+  if (host.endsWith("push.apple.com")) return "Safari / iPhone (Apple)";
+  if (host.endsWith("googleapis.com") || host.endsWith("google.com")) return "Chrome / Android (Google)";
+  if (host.endsWith("notify.windows.com")) return "Edge (Microsoft)";
+  return host;
+}
+
 /** A push goes out only when the event is on, the Phone push channel is ticked and at least one role is selected. */
 export function pushAllowed(pref: Pick<NotificationEventPref, "enabled" | "push" | "roleIds"> | undefined | null): boolean {
   return !!pref && pref.enabled === true && pref.push === true && Array.isArray(pref.roleIds) && pref.roleIds.length > 0;

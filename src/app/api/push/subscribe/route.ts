@@ -1,6 +1,6 @@
 import { requireAuth } from "@/server/auth";
 import { ApiError, json, readJson, route, str } from "@/server/http";
-import { countSubscriptions, pushConfigured, pushPublicKey, removeSubscription, saveSubscription } from "@/server/push/core";
+import { countSubscriptions, listDevices, pushConfigured, pushPublicKey, removeSubscription, saveSubscription } from "@/server/push/core";
 import { parseSubscription } from "@/server/push/subscription";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/push/subscribe — is push set up on the server, and how many devices has this user switched on? */
 export const GET = route(async (req) => {
   const auth = await requireAuth(req, { passive: true });
-  return json({ configured: pushConfigured(), publicKey: pushConfigured() ? pushPublicKey() : "", devices: await countSubscriptions(auth.user.id) });
+  return json({ configured: pushConfigured(), publicKey: pushConfigured() ? pushPublicKey() : "", devices: await countSubscriptions(auth.user.id), deviceList: await listDevices(auth.user.id) });
 });
 
 /** POST /api/push/subscribe — register this phone / browser for the signed-in user. */

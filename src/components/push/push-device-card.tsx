@@ -3,6 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Section } from "@/components/settings/ui";
 
+interface DeviceInfo {
+  service: string;
+  lastSentAt: string | null;
+}
+interface TestResult {
+  service: string;
+  ok: boolean;
+  status?: number;
+  message?: string;
+}
+
 type State = "loading" | "unsupported" | "install-first" | "not-configured" | "blocked" | "off" | "on";
 
 const urlBase64ToUint8Array = (base64: string) => {
@@ -29,6 +40,8 @@ export function PushDeviceCard() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [lines, setLines] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
@@ -38,7 +51,8 @@ export function PushDeviceCard() {
     if (isIos() && !isInstalled()) return setState("install-first");
     try {
       const res = await fetch("/api/push/subscribe", { cache: "no-store" });
-      const info = (await res.json()) as { configured?: boolean };
+      const info = (await res.json()) as { configured?: boolean; deviceList?: DeviceInfo[] };
+      setDevices(info.deviceList ?? []);
       if (!info.configured) return setState("not-configured");
       if (Notification.permission === "denied") return setState("blocked");
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
@@ -73,8 +87,10 @@ export function PushDeviceCard() {
       if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message ?? "Couldn't save this device.");
       setState("on");
       setNote("Done. Use “Send test” to check it.");
+      await refresh();
     } catch (err) {
-      setNote(err instanceof Error ? err.message : "Something went wrong.");
+      // The error name tells what failed, e.g. Firefox's "AbortError: Registration failed - push service error".
+      setNote(err instanceof Error ? `${err.name}: ${err.message}` : "Something went wrong.");
       await refresh();
     } finally {
       setBusy(false);
@@ -100,10 +116,17 @@ export function PushDeviceCard() {
   async function sendTest() {
     setBusy(true);
     setNote("");
+    setLines([]);
     try {
       const res = await fetch("/api/push/test", { method: "POST" });
-      const data = (await res.json().catch(() => null)) as { sent?: number; error?: { message?: string } } | null;
-      setNote(!res.ok ? (data?.error?.message ?? "Test failed.") : data?.sent ? `Sent to ${data.sent} device${data.sent === 1 ? "" : "s"}. It should buzz in a few seconds.` : "No device is registered for your account yet.");
+      const data = (await res.json().catch(() => null)) as { sent?: number; results?: TestResult[]; error?: { message?: string } } | null;
+      if (!res.ok) setNote(data?.error?.message ?? "Test failed.");
+      else if (!data?.results?.length) setNote("No device is registered for your account yet.");
+      else {
+        setNote(data.sent ? "The push service accepted the message. It should show on the device in a few seconds." : "No push service accepted the message.");
+        setLines(data.results.map((r) => `${r.service}: ${r.ok ? "accepted" : `failed${r.status ? ` (HTTP ${r.status})` : ""}${r.message ? ` — ${r.message}` : ""}`}`));
+      }
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -135,6 +158,21 @@ export function PushDeviceCard() {
       {note && (
         <p className="mt-2 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
           {note}
+        </p>
+      )}
+      {lines.map((l) => (
+        <p key={l} className="mt-1 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
+          {l}
+        </p>
+      ))}
+      {devices.length > 0 && (
+        <p className="mt-2 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
+          Devices on your account: {devices.map((d) => `${d.service}${d.lastSentAt ? "" : " (nothing sent yet)"}`).join(", ")}.
+        </p>
+      )}
+      {state !== "on" && state !== "loading" && (
+        <p className="mt-2 text-[12px]" style={{ color: "var(--text-muted)" }}>
+          If it won&apos;t turn on in Firefox: use a normal window (not Private), allow notifications for this site, and on Windows turn off Focus assist / Do not disturb. On Android, also allow notifications for Firefox in the phone&apos;s app settings.
         </p>
       )}
     </Section>

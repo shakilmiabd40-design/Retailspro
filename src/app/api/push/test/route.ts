@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export const POST = route(async (req) => {
   const auth = await requireAuth(req);
   if (!pushConfigured()) throw new ApiError(503, "push_not_configured", "Push notifications are not set up on the server yet (VAPID keys are missing).");
-  const sent = await sendPushToUser(auth.user.id, { title: "RetailsPro test", body: "Phone notifications are working.", url: "/", tag: "push-test" });
-  return json({ sent });
+  const results = await sendPushToUser(auth.user.id, { title: "RetailsPro test", body: "Phone notifications are working.", url: "/", tag: "push-test" });
+  return json({ sent: results.filter((r) => r.ok).length, results });
 });

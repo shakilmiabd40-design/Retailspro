@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courierPayload, newOrderPayload, pushAllowed, stockPayload, stockPushCandidates } from "./rules";
+import { courierPayload, newOrderPayload, pushAllowed, pushServiceName, stockPayload, stockPushCandidates } from "./rules";
 import { parseSubscription } from "./subscription";
 
 test("push needs the event on, Phone push ticked and at least one role selected", () => {
@@ -62,4 +62,13 @@ test("only a well-formed https push subscription is accepted", () => {
   assert.equal(parseSubscription({ endpoint: ok.endpoint, keys: { p256dh: "", auth: "a" } }), null);
   assert.equal(parseSubscription(null), null);
   assert.equal(parseSubscription("x"), null);
+});
+
+test("push endpoints are named by browser vendor for diagnostics", () => {
+  assert.equal(pushServiceName("https://updates.push.services.mozilla.com/wpush/v2/abc"), "Firefox (Mozilla)");
+  assert.equal(pushServiceName("https://web.push.apple.com/QAb"), "Safari / iPhone (Apple)");
+  assert.equal(pushServiceName("https://fcm.googleapis.com/fcm/send/abc"), "Chrome / Android (Google)");
+  assert.equal(pushServiceName("https://wns2-par02p.notify.windows.com/w/?token=x"), "Edge (Microsoft)");
+  assert.equal(pushServiceName("https://example.org/push"), "example.org");
+  assert.equal(pushServiceName("garbage"), "unknown");
 });

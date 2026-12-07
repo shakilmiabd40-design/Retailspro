@@ -3,7 +3,7 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { query } from "@/server/db";
 import { DEFAULT_SETTINGS } from "@/lib/settings/defaults";
 import type { NotificationEventKey, NotificationEventPref } from "@/lib/settings/types";
-import { pushAllowed, type PushPayload } from "./rules";
+import { pushAllowed, pushServiceName, type PushPayload } from "./rules";
 
 export type { PushPayload } from "./rules";
 
@@ -90,25 +90,44 @@ interface SubRow {
   auth: string;
 }
 
-async function deliver(rows: SubRow[], payload: PushPayload): Promise<number> {
-  if (!rows.length) return 0;
+export interface DeviceResult {
+  /** Browser vendor's push service, e.g. "Firefox (Mozilla)". */
+  service: string;
+  ok: boolean;
+  status?: number;
+  message?: string;
+}
+
+async function deliver(rows: SubRow[], payload: PushPayload): Promise<DeviceResult[]> {
+  if (!rows.length) return [];
   const body = JSON.stringify(payload);
-  let sent = 0;
-  await Promise.allSettled(
-    rows.map(async (r) => {
+  return Promise.all(
+    rows.map(async (r): Promise<DeviceResult> => {
+      const service = pushServiceName(r.endpoint);
       try {
         await sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, body, { TTL: 60 * 60 * 6, urgency: "high" });
-        sent++;
         await query("update app_push_subscriptions set last_sent_at = now() where id = $1", [r.id]);
+        return { service, ok: true };
       } catch (err) {
-        const status = (err as { statusCode?: number }).statusCode;
+        const e = err as { statusCode?: number; body?: string; message?: string };
+        const status = e.statusCode;
         // 404 / 410: the phone removed the subscription (app uninstalled, notifications blocked). Forget it.
         if (status === 404 || status === 410) await query("delete from app_push_subscriptions where id = $1", [r.id]);
-        else console.warn("[push] send failed", status ?? "", err instanceof Error ? err.message : err);
+        const message = (e.body || e.message || "send failed").toString().slice(0, 200);
+        console.warn(`[push] send to ${service} failed`, status ?? "", message);
+        return { service, ok: false, status, message };
       }
     })
   );
-  return sent;
+}
+
+export async function listDevices(userId: string): Promise<{ service: string; createdAt: string; lastSentAt: string | null }[]> {
+  await ensurePushTables();
+  const { rows } = await query<{ endpoint: string; created_at: string; last_sent_at: string | null }>(
+    "select endpoint, created_at, last_sent_at from app_push_subscriptions where user_id = $1 order by created_at",
+    [userId]
+  );
+  return rows.map((r) => ({ service: pushServiceName(r.endpoint), createdAt: r.created_at, lastSentAt: r.last_sent_at }));
 }
 
 /** Send to every device of the users in the roles selected under Settings → Notifications for this event. */
@@ -127,12 +146,12 @@ export async function sendPushForEvent(key: NotificationEventKey, payload: PushP
       where u.status = 'active' and u.role_id = any($1::text[])`,
     [pref.roleIds]
   );
-  return deliver(rows, payload);
+  return (await deliver(rows, payload)).filter((r) => r.ok).length;
 }
 
 /** Test button: send to the signed-in user's own devices only, ignoring Settings. */
-export async function sendPushToUser(userId: string, payload: PushPayload): Promise<number> {
-  if (!pushConfigured()) return 0;
+export async function sendPushToUser(userId: string, payload: PushPayload): Promise<DeviceResult[]> {
+  if (!pushConfigured()) return [];
   await ensurePushTables();
   const { rows } = await query<SubRow>("select id::text as id, endpoint, p256dh, auth from app_push_subscriptions where user_id = $1", [userId]);
   return deliver(rows, payload);
