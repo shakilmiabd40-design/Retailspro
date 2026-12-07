@@ -53,6 +53,8 @@ const TABLES = [
   "app_roles",
   "app_users",
   "app_sessions",
+  "app_push_subscriptions",
+  "app_push_stock_state",
   "app_records",
   "app_documents",
   "app_revs",

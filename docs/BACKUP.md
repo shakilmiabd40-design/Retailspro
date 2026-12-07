@@ -29,7 +29,7 @@ npm run db:backup -- --out D:\somewhere\retailpro.json
 | --- | --- | --- |
 | `npm run db:backup` | Reads every table into a JSON file | Read-only, never changes data |
 | `npm run db:setup` | Creates missing tables/indexes/columns | Read-only for existing rows; safe to re-run |
-| `npm run db:reset -- --yes` | **Drops all 15 tables, then recreates them** | **Deletes everything** — only for a factory-fresh install |
+| `npm run db:reset -- --yes` | **Drops all 17 tables, then recreates them** | **Deletes everything** — only for a factory-fresh install |
 
 > `db:reset` is the only destructive command. Everything else is additive or read-only.
 
@@ -87,7 +87,7 @@ on conflict (name) do update set rev = app_revs.rev + 1;
 
 1. `npm run db:setup` — creates the schema.
 2. Insert every table from the backup, in this order (each one depends on the
-   previous): `app_roles` → `app_users` → `app_sessions` → `app_records` →
+   previous): `app_roles` → `app_users` → `app_sessions` → `app_push_subscriptions` → `app_push_stock_state` → `app_records` →
    `app_documents` → `app_revs` → `app_counters` → `app_audit_log` →
    `app_api_keys` → `app_webhooks` → `app_webhook_deliveries` →
    `app_sent_notification_emails` → `app_ad_spend` →

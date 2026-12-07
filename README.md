@@ -156,6 +156,10 @@ On Supabase, `db/schema.sql` also revokes the public `anon`/`authenticated` role
 `app_*` table, so the Supabase anon key cannot read users, password hashes or business data
 through the REST API. The app connects as the table owner (`postgres`), so it keeps full access.
 
+Moving between two Supabase projects (for example a region change) needs more than the
+database copy — see [docs/MIGRATION-SUPABASE.md](docs/MIGRATION-SUPABASE.md) for Supabase
+Auth users, Edge Functions, RLS policies and the Vercel cutover.
+
 ## Project structure
 
 ```
