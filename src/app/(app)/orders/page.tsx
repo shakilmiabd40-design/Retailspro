@@ -45,20 +45,22 @@ function OrdersPageInner() {
   const showToast = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialStatus = (searchParams.get("status") as OrderStatus | null) ?? "all";
+  // The URL is the source of truth for the Status filter: the summary tiles link to
+  // ?status=…, so mirror it into local state whenever it actually changes. Comparing the
+  // URL against `status` instead would reset a manual dropdown change straight back to "all".
+  const urlStatus = useMemo<OrderStatus | "all">(() => {
+    const value = searchParams.get("status");
+    return value && (ALL_STATUSES as string[]).includes(value) ? (value as OrderStatus) : "all";
+  }, [searchParams]);
 
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<OrderStatus | "all">(initialStatus);
+  const [status, setStatus] = useState<OrderStatus | "all">(urlStatus);
   const [courier, setCourier] = useState("all");
 
-  // Sync status state when URL search parameters change
   useEffect(() => {
-    const currentStatus = (searchParams.get("status") as OrderStatus | null) ?? "all";
-    if (currentStatus !== status) {
-      setStatus(currentStatus);
-      setPage(1);
-    }
-  }, [searchParams, status]);
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
 
   const [settlement, setSettlement] = useState<"all" | "settled" | "pending">("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -158,9 +160,20 @@ function OrdersPageInner() {
   const currentPage = Math.min(page, totalPages);
   const pageItems = pageData.rows;
 
+  /** Keeps the ?status= query parameter in step with the Status dropdown / summary tiles. */
+  function applyStatus(next: OrderStatus | "all") {
+    setStatus(next);
+    setPage(1);
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "all") params.delete("status");
+    else params.set("status", next);
+    const qs = params.toString();
+    router.replace(qs ? `/orders?${qs}` : "/orders", { scroll: false });
+  }
+
   function clearFilters() {
     setSearch("");
-    setStatus("all");
+    applyStatus("all");
     setCourier("all");
     setSettlement("all");
     setDateFrom("");
@@ -423,11 +436,11 @@ function OrdersPageInner() {
 
       {/* Financial summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <SummaryTile label="Total COD" value={formatTaka(summary.total_cod ?? 0, 2)} onClick={() => { setStatus("all"); setPage(1); }} />
-        <SummaryTile label="Collected Amount" value={formatTaka(summary.collected ?? 0, 2)} accent="var(--green)" onClick={() => { setStatus("delivered"); setPage(1); }} />
-        <SummaryTile label="Courier Cost" value={formatTaka(summary.courier_cost ?? 0, 2)} onClick={() => { setStatus("all"); setPage(1); }} />
-        <SummaryTile label="Courier Profit" value={formatTaka(summary.courier_profit ?? 0, 2)} accent="var(--green)" onClick={() => { setStatus("all"); setPage(1); }} />
-        <SummaryTile label="Courier Loss" value={formatTaka(summary.courier_loss ?? 0, 2)} accent="var(--red)" onClick={() => { setStatus("all"); setPage(1); }} />
+        <SummaryTile label="Total COD" value={formatTaka(summary.total_cod ?? 0, 2)} onClick={() => applyStatus("all")} />
+        <SummaryTile label="Collected Amount" value={formatTaka(summary.collected ?? 0, 2)} accent="var(--green)" onClick={() => applyStatus("delivered")} />
+        <SummaryTile label="Courier Cost" value={formatTaka(summary.courier_cost ?? 0, 2)} onClick={() => applyStatus("all")} />
+        <SummaryTile label="Courier Profit" value={formatTaka(summary.courier_profit ?? 0, 2)} accent="var(--green)" onClick={() => applyStatus("all")} />
+        <SummaryTile label="Courier Loss" value={formatTaka(summary.courier_loss ?? 0, 2)} accent="var(--red)" onClick={() => applyStatus("all")} />
       </div>
 
       {/* Filters */}
@@ -450,8 +463,7 @@ function OrdersPageInner() {
           <select
             value={status}
             onChange={(e) => {
-              setStatus(e.target.value as OrderStatus | "all");
-              setPage(1);
+              applyStatus(e.target.value as OrderStatus | "all");
             }}
             className="focus-ring rounded-xl border px-3 py-2 text-[13px]"
             style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }}
