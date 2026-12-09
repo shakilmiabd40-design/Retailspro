@@ -27,7 +27,7 @@ import { RowActionsMenu, type RowAction } from "@/components/products/row-action
 import { StockMatrixModal } from "@/components/products/stock-matrix-modal";
 import { ProductStatusBadge, StockStatusBadge } from "@/components/products/status-badges";
 import { formatTaka } from "@/lib/products/utils";
-import { productStockStatus, totalStock } from "@/lib/products/utils";
+import { productStockStatus, productImageFor, totalStock } from "@/lib/products/utils";
 import { downloadCsv, productsToCsv, parseImportCsv } from "@/lib/products/csv";
 import type { Product, ProductStatus, StockStatus } from "@/lib/products/types";
 
@@ -446,10 +446,10 @@ export default function ProductsListPage() {
                           style={{ background: "var(--surface-2)" }}
                         >
                           <Package size={16} style={{ color: "var(--text-faint)" }} />
-                          {p.imageUrl && (
+                          {productImageFor(p) && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={p.imageUrl}
+                              src={productImageFor(p)}
                               alt={p.name}
                               className="absolute inset-0 h-full w-full object-cover"
                               onError={(e) => {

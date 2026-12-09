@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Product, Variant } from "@/lib/products/types";
-import { availableStock } from "@/lib/products/utils";
+import { availableStock, productImageFor } from "@/lib/products/utils";
 import type { CartCustomer, CartLine, DiscountLogEntry, DiscountType, HeldSale, SaleDraft } from "./types";
 import { discountAmount, emptyDraft, EMPTY_CUSTOMER, NO_DISCOUNT } from "./utils";
 import type { DiscountPolicy } from "./store";
@@ -57,7 +57,7 @@ export function useCart(opts: { userId: string; userName: string; policy: Discou
         key: variant.id,
         productId: product.id,
         productName: product.name,
-        imageUrl: product.imageUrl,
+        imageUrl: productImageFor(product, variant.color),
         variantId: variant.id,
         color: variant.color,
         size: variant.size,

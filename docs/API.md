@@ -111,6 +111,7 @@ curl "https://YOUR-INVENTORYPRO-DOMAIN/api/v1/products?limit=50" -H "Authorizati
       "description": null,
       "status": "active",
       "image_url": "https://…/ultraboost.jpg",
+      "color_images": { "Black": "https://…/ultraboost-black.jpg" },
       "gender": "Men",
       "shoe_type": "Running",
       "material": "Primeknit",
@@ -131,6 +132,8 @@ curl "https://YOUR-INVENTORYPRO-DOMAIN/api/v1/products?limit=50" -H "Authorizati
   "next_cursor": null
 }
 ```
+
+**Colour images.** `color_images` maps a colour name to its own photo. It is `{}` when none are set; `image_url` is the default/fallback image for colours without their own.
 
 **Stock fields** (per variant = one colour × size):
 * `stock` — units physically on the shelf.
@@ -273,7 +276,7 @@ The shop owner registers **your endpoint URL** in *Settings → Integrations & A
 | `order.updated` | Other changes: tracking id, address, items… | `changed_fields`, `order` |
 | `stock.updated` | Stock or reservation of a product's variants changed (sale, cancel, restock, correction) | `product_id`, `product_sku`, `product_name`, `total_available`, `variants[]` (only the variants that changed: `id, sku, color, size, stock, reserved, available`) |
 | `product.created` | Product added | `product` |
-| `product.updated` | Name, price, image, description, status, variants added/removed… (not stock) | `changed_fields`, `product` |
+| `product.updated` | Name, price, image / colour images, description, status, variants added/removed… (not stock) | `changed_fields`, `product` |
 | `product.deleted` | Product deleted | `product_id`, `sku`, `name` |
 | `ping` | The "Send test" button | `message` |
 

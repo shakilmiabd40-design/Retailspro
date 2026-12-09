@@ -47,6 +47,10 @@ components:
         description: { type: string, nullable: true }
         status: { type: string, enum: [active, inactive] }
         image_url: { type: string, nullable: true }
+        color_images:
+          type: object
+          additionalProperties: { type: string }
+          description: Optional per-colour image URLs keyed by colour name; image_url is the fallback.
         gender: { type: string, nullable: true }
         shoe_type: { type: string, nullable: true }
         material: { type: string, nullable: true }

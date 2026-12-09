@@ -28,6 +28,26 @@ export function outOfStockVariantCount(product: Product): number {
   return product.variants.filter((v) => v.stock <= 0).length;
 }
 
+/**
+ * Picks the product photo for a colour: the colour's own image when one is set,
+ * otherwise the product's default image. With no colour (list/dashboard thumbnails)
+ * it prefers the default image, then the first colour image so a product that only
+ * has colour photos still shows one.
+ */
+export function productImageFor(
+  product: { imageUrl?: string; colorImages?: Record<string, string> },
+  color?: string
+): string | undefined {
+  const colorUrl = color ? product.colorImages?.[color]?.trim() : undefined;
+  if (colorUrl) return colorUrl;
+  const defaultUrl = product.imageUrl?.trim();
+  if (defaultUrl) return defaultUrl;
+  if (color) return undefined;
+  return Object.values(product.colorImages ?? {})
+    .map((url) => url?.trim())
+    .find(Boolean);
+}
+
 function skuSafe(text: string): string {
   return text.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 3) || "VAR";
 }

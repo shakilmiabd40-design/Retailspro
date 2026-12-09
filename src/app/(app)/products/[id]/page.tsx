@@ -13,6 +13,7 @@ import { ProductStatusBadge, StockStatusBadge } from "@/components/products/stat
 import {
   lowStockVariantCount,
   outOfStockVariantCount,
+  productImageFor,
   stockStatusFor,
   totalStock,
   formatTaka,
@@ -53,6 +54,8 @@ export default function ProductDetailsPage() {
       </div>
     );
   }
+
+  const colorImages = Object.entries(product.colorImages ?? {}).filter(([, url]) => url?.trim());
 
   function handlePrintBarcodes() {
     if (!product) return;
@@ -103,10 +106,10 @@ export default function ProductDetailsPage() {
           style={{ background: "var(--surface-2)" }}
         >
           <ImageIcon size={26} style={{ color: "var(--text-faint)" }} />
-          {product.imageUrl && (
+          {productImageFor(product) && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={product.imageUrl}
+              src={productImageFor(product)}
               alt={product.name}
               className="absolute inset-0 h-full w-full object-cover"
               onError={(e) => {
@@ -197,6 +200,37 @@ export default function ProductDetailsPage() {
         <SummaryTile label="Low Stock Variants" value={String(lowStockVariantCount(product))} accent="var(--brand)" />
         <SummaryTile label="Out of Stock Variants" value={String(outOfStockVariantCount(product))} accent="var(--red)" />
       </div>
+
+      {colorImages.length > 0 && (
+        <div className="card p-5">
+          <p className="text-[14px] font-semibold" style={{ color: "var(--text)" }}>
+            Color Images
+          </p>
+          <div className="mt-3 flex flex-wrap gap-4">
+            {colorImages.map(([color, url]) => (
+              <figure key={color} className="w-28">
+                <div
+                  className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl border"
+                  style={{ borderColor: "var(--border)", background: "var(--surface-2)" }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={url}
+                    alt={`${product.name} — ${color}`}
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                    }}
+                  />
+                </div>
+                <figcaption className="mt-1 truncate text-center text-[11.5px]" style={{ color: "var(--text-muted)" }}>
+                  {color}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      )}
 
       {product.description && (
         <div className="card p-5">

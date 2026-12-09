@@ -8,7 +8,7 @@ import { useProducts } from "@/lib/products/store";
 import { useSettings } from "@/lib/settings/store";
 import { useOrders } from "@/lib/orders/store";
 import { useToast } from "@/components/toast";
-import { formatTaka } from "@/lib/products/utils";
+import { formatTaka, productImageFor } from "@/lib/products/utils";
 import { useAutoGeo } from "@/lib/orders/use-auto-geo";
 import { parseContactDetails } from "@/lib/orders/contact-details";
 import { defaultExchangeCredit, productSubtotal, totalDiscount } from "@/lib/orders/utils";
@@ -411,64 +411,68 @@ export default function CreateOrderPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((i) => (
-                  <tr key={i.id} className="border-t" style={{ borderColor: "var(--border-soft)" }}>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ background: "var(--surface-2)" }}>
-                          {products.find((p) => p.id === i.productId)?.imageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={products.find((p) => p.id === i.productId)?.imageUrl}
-                              alt={i.productName}
-                              className="h-full w-full object-cover"
-                              onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
-                            />
-                          ) : (
-                            <Package size={16} style={{ color: "var(--text-faint)" }} />
-                          )}
+                {items.map((i) => {
+                  const product = products.find((p) => p.id === i.productId);
+                  const image = product ? productImageFor(product, i.color) : undefined;
+                  return (
+                    <tr key={i.id} className="border-t" style={{ borderColor: "var(--border-soft)" }}>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ background: "var(--surface-2)" }}>
+                            {image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={image}
+                                alt={i.productName}
+                                className="h-full w-full object-cover"
+                                onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
+                              />
+                            ) : (
+                              <Package size={16} style={{ color: "var(--text-faint)" }} />
+                            )}
+                          </div>
+                          <span className="font-medium" style={{ color: "var(--text)" }}>
+                            {i.productName}
+                          </span>
                         </div>
-                        <span className="font-medium" style={{ color: "var(--text)" }}>
-                          {i.productName}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2" style={{ color: "var(--text-muted)" }}>
-                      {i.color} / {i.size}
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        min={1}
-                        value={i.qty}
-                        onChange={(e) => updateItem(i.id, { qty: Math.max(1, Number(e.target.value)) })}
-                        className="w-16 rounded-lg border px-2 py-1"
-                        style={inputStyle}
-                      />
-                    </td>
-                    <td className="px-3 py-2" style={{ color: "var(--text-muted)" }}>
-                      {formatTaka(i.price, 2)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        min={0}
-                        value={i.discount}
-                        onChange={(e) => updateItem(i.id, { discount: Math.max(0, Number(e.target.value)) })}
-                        className="w-20 rounded-lg border px-2 py-1"
-                        style={inputStyle}
-                      />
-                    </td>
-                    <td className="px-3 py-2 font-medium" style={{ color: "var(--text)" }}>
-                      {formatTaka(i.price * i.qty - i.discount, 2)}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <button type="button" onClick={() => removeItem(i.id)} className="focus-ring rounded-md p-1.5" style={{ color: "var(--text-faint)" }}>
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-3 py-2" style={{ color: "var(--text-muted)" }}>
+                        {i.color} / {i.size}
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={i.qty}
+                          onChange={(e) => updateItem(i.id, { qty: Math.max(1, Number(e.target.value)) })}
+                          className="w-16 rounded-lg border px-2 py-1"
+                          style={inputStyle}
+                        />
+                      </td>
+                      <td className="px-3 py-2" style={{ color: "var(--text-muted)" }}>
+                        {formatTaka(i.price, 2)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={i.discount}
+                          onChange={(e) => updateItem(i.id, { discount: Math.max(0, Number(e.target.value)) })}
+                          className="w-20 rounded-lg border px-2 py-1"
+                          style={inputStyle}
+                        />
+                      </td>
+                      <td className="px-3 py-2 font-medium" style={{ color: "var(--text)" }}>
+                        {formatTaka(i.price * i.qty - i.discount, 2)}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <button type="button" onClick={() => removeItem(i.id)} className="focus-ring rounded-md p-1.5" style={{ color: "var(--text-faint)" }}>
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

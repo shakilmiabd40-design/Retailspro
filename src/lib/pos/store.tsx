@@ -11,7 +11,7 @@ import { useWarranty } from "@/lib/warranty/store";
 import { useSettings } from "@/lib/settings/store";
 import { useAudit } from "@/lib/settings/audit";
 import { useAccess } from "@/lib/settings/access";
-import { availableStock } from "@/lib/products/utils";
+import { availableStock, productImageFor } from "@/lib/products/utils";
 import type { Product } from "@/lib/products/types";
 import type { Order } from "@/lib/orders/types";
 import type {
@@ -174,7 +174,7 @@ function resolveLines(lines: CartLine[], products: Product[]): { lines: CartLine
     out.push({
       ...l,
       productName: product.name,
-      imageUrl: product.imageUrl,
+      imageUrl: productImageFor(product, variant.color),
       color: variant.color,
       size: variant.size,
       sku: variant.sku,

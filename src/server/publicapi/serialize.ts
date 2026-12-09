@@ -38,6 +38,8 @@ export function toApiProduct(p: Product) {
     description: p.description || null,
     status: p.status,
     image_url: p.imageUrl || null,
+    /** Optional photo per colour, keyed by colour name; `image_url` is the fallback. */
+    color_images: p.colorImages ?? {},
     gender: p.gender ?? null,
     shoe_type: p.shoeType ?? null,
     material: p.material ?? null,

@@ -98,6 +98,56 @@ function ChipInput({
   );
 }
 
+function ColorImageField({
+  color,
+  value,
+  onChange,
+}: {
+  color: string;
+  value: string;
+  onChange: (url: string) => void;
+}) {
+  // Remember which URL failed, not just "something failed", so a new URL gets a fresh chance.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const url = value.trim();
+
+  return (
+    <div className="flex items-center gap-3 rounded-xl border p-2.5" style={{ borderColor: "var(--border)" }}>
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ background: "var(--surface-2)" }}>
+        {url && failedUrl !== url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt={`${color} preview`} className="h-full w-full object-cover" onError={() => setFailedUrl(url)} />
+        ) : (
+          <ImageIcon size={18} style={{ color: "var(--text-faint)" }} />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11.5px] font-medium" style={{ color: "var(--text-muted)" }}>
+          {color}
+        </p>
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={`Image URL for ${color}`}
+          className={inputClass}
+          style={inputStyle}
+        />
+      </div>
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label={`Remove ${color} image`}
+          className="focus-ring rounded-md p-1.5"
+          style={{ color: "var(--text-faint)" }}
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Field({
   label,
   required,
@@ -142,6 +192,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   const [status, setStatus] = useState<ProductStatus>(initialProduct?.status ?? "active");
   const [imageUrl, setImageUrl] = useState(initialProduct?.imageUrl ?? "");
   const [imageError, setImageError] = useState(false);
+  const [colorImages, setColorImages] = useState<Record<string, string>>(initialProduct?.colorImages ?? {});
 
   const [costPrice, setCostPrice] = useState(initialProduct?.costPrice ?? 0);
   const [sellingPrice, setSellingPrice] = useState(initialProduct?.sellingPrice ?? 0);
@@ -155,6 +206,12 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
 
   const [variants, setVariants] = useState<Variant[]>(initialProduct?.variants ?? []);
   const [removeVariant, setRemoveVariant] = useState<Variant | null>(null);
+
+  // Prefer the colour chips; fall back to colours already present on variants (older/imported products).
+  const imageColors = useMemo(
+    () => (colors.length ? colors : [...new Set(variants.map((v) => v.color).filter(Boolean))]),
+    [colors, variants]
+  );
 
   const skuError = useMemo(() => {
     if (!sku.trim()) return "";
@@ -180,6 +237,10 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
 
   function updateVariantField<K extends keyof Variant>(id: string, key: K, value: Variant[K]) {
     setVariants((prev) => prev.map((v) => (v.id === id ? { ...v, [key]: value } : v)));
+  }
+
+  function setColorImage(color: string, url: string) {
+    setColorImages((prev) => ({ ...prev, [color]: url }));
   }
 
   function confirmRemoveVariant() {
@@ -219,6 +280,14 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
     if (brand && !catalog.brands.includes(brand)) addCatalogItem("brands", brand);
     if (category && !catalog.categories.includes(category)) addCatalogItem("categories", category);
 
+    // Keep only images for colours that still exist; drop blank URLs.
+    const finalColorImages = Object.fromEntries(
+      Object.entries(colorImages)
+        .map(([color, url]) => [color, url.trim()] as const)
+        .filter(([color, url]) => url && imageColors.includes(color))
+    );
+    const colorImagesToSave = Object.keys(finalColorImages).length ? finalColorImages : undefined;
+
     if (isEdit && initialProduct) {
       updateProduct(initialProduct.id, (p) => ({
         ...p,
@@ -230,6 +299,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
         description,
         status,
         imageUrl,
+        colorImages: colorImagesToSave,
         costPrice,
         sellingPrice,
         discountPrice,
@@ -254,6 +324,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
         description,
         status,
         imageUrl,
+        colorImages: colorImagesToSave,
         costPrice,
         sellingPrice,
         discountPrice,
@@ -396,7 +467,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
           Product Image
         </p>
         <p className="text-[12.5px]" style={{ color: "var(--text-muted)" }}>
-          Paste an image URL instead of uploading a file — one image is enough for inventory purposes.
+          Paste an image URL instead of uploading a file. This is the default image, used when a color has no image of its own.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <div
@@ -417,7 +488,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
             )}
           </div>
           <div className="flex-1 space-y-2">
-            <Field label="Image URL">
+            <Field label="Default Image URL">
               <input
                 value={imageUrl}
                 onChange={(e) => {
@@ -441,7 +512,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                 className="text-[12px] font-medium"
                 style={{ color: "var(--text-muted)" }}
               >
-                Remove image
+                Remove default image
               </button>
             )}
           </div>
@@ -557,6 +628,28 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
             placeholder="Type a size and press Enter"
           />
         </div>
+        {imageColors.length > 0 && (
+          <div className="space-y-2">
+            <div>
+              <p className="text-[12.5px] font-medium" style={{ color: "var(--text-muted)" }}>
+                Color images — optional
+              </p>
+              <p className="text-[11.5px]" style={{ color: "var(--text-faint)" }}>
+                One image per color. POS and order screens show the image for the color being sold; a color without its own image uses the default product image.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {imageColors.map((color) => (
+                <ColorImageField
+                  key={color}
+                  color={color}
+                  value={colorImages[color] ?? ""}
+                  onChange={(url) => setColorImage(color, url)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Variants */}

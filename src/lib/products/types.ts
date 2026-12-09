@@ -27,6 +27,8 @@ export interface Product {
   description?: string;
   status: ProductStatus;
   imageUrl?: string;
+  /** Optional photo per colour, keyed by a value in `colors` (e.g. `{ Black: "https://…" }`). Falls back to `imageUrl`. */
+  colorImages?: Record<string, string>;
   costPrice: number;
   sellingPrice: number;
   discountPrice?: number;

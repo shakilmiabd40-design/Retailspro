@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type RefObject } from "react";
 import { LayoutGrid, List, Minus, Package, Plus, ScanBarcode, Search } from "lucide-react";
 import clsx from "clsx";
 import type { Product, Variant } from "@/lib/products/types";
-import { availableStock } from "@/lib/products/utils";
+import { availableStock, productImageFor } from "@/lib/products/utils";
 import type { SaleDraft } from "@/lib/pos/types";
 import { availableToAdd } from "@/lib/pos/use-cart";
 import { useToast } from "@/components/toast";
@@ -30,12 +30,13 @@ interface Props {
 const activeVariants = (p: Product) => p.variants.filter((v) => v.status === "active");
 
 /** Shows the actual product photo; falls back to a package icon if the URL is missing or broken. */
-function ProductImage({ product, className, iconSize }: { product: Product; className: string; iconSize: number }) {
-  const [failed, setFailed] = useState(false);
-  if (!product.imageUrl || failed) return <Package size={iconSize} style={{ color: "var(--text-faint)" }} />;
+function ProductImage({ src, alt, className, iconSize }: { src?: string; alt: string; className: string; iconSize: number }) {
+  // Remember which URL failed, not just "something failed", so changing colour gets a fresh chance.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || failedSrc === src) return <Package size={iconSize} style={{ color: "var(--text-faint)" }} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={product.imageUrl} alt={product.name} className={className} onError={() => setFailed(true)} />
+    <img src={src} alt={alt} className={className} onError={() => setFailedSrc(src)} />
   );
 }
 
@@ -213,7 +214,7 @@ export function ProductBrowser({ products, draft, scanEnabled, beepOnScan, captu
                   className={clsx("focus-ring card flex flex-col overflow-hidden text-left transition-shadow hover:shadow-md", avail < 1 && "cursor-not-allowed opacity-50")}
                 >
                   <div className="flex h-24 items-center justify-center overflow-hidden" style={{ background: "var(--surface-2)" }}>
-                    <ProductImage product={p} className="h-full w-full object-cover" iconSize={26} />
+                    <ProductImage src={productImageFor(p)} alt={p.name} className="h-full w-full object-cover" iconSize={26} />
                   </div>
                   <div className="flex flex-1 flex-col gap-1 p-2.5">
                     <p className="line-clamp-2 text-[12.5px] font-semibold leading-snug" style={{ color: "var(--text)" }}>
@@ -243,7 +244,7 @@ export function ProductBrowser({ products, draft, scanEnabled, beepOnScan, captu
                   style={{ borderColor: "var(--border-soft)" }}
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ background: "var(--surface-2)" }}>
-                    <ProductImage product={p} className="h-full w-full object-cover" iconSize={16} />
+                    <ProductImage src={productImageFor(p)} alt={p.name} className="h-full w-full object-cover" iconSize={16} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold" style={{ color: "var(--text)" }}>
@@ -333,6 +334,19 @@ function VariantPicker({ product, draft, onClose, onAdd }: { product: Product; d
         }}
         className="space-y-4"
       >
+        <div className="flex items-center gap-3 rounded-xl border p-2.5" style={{ borderColor: "var(--border-soft)", background: "var(--surface-2)" }}>
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ background: "var(--surface)" }}>
+            <ProductImage src={productImageFor(product, color)} alt={`${product.name} — ${color}`} className="h-full w-full object-cover" iconSize={22} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold" style={{ color: "var(--text)" }}>
+              {color}
+            </p>
+            <p className="truncate text-[12px]" style={{ color: "var(--text-muted)" }}>
+              {product.name}
+            </p>
+          </div>
+        </div>
         <div>
           <p className="mb-2 text-[12.5px] font-medium" style={{ color: "var(--text-muted)" }}>
             1 · Color

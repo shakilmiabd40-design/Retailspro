@@ -1,5 +1,6 @@
 import type { Order } from "./orders/types";
 import { expectedCod, salesRevenue, grossRevenue } from "./orders/utils";
+import { productImageFor } from "./products/utils";
 import type { Product } from "./products/types";
 import type { LedgerEntry } from "./accounting/types";
 import type { PosInvoice } from "./pos/types";
@@ -324,7 +325,7 @@ export function buildDashboard(
       return {
         id,
         name: p?.name ?? sold.name,
-        imageUrl: p?.imageUrl,
+        imageUrl: p ? productImageFor(p) : undefined,
         stock: p ? p.variants.reduce((s, v) => s + v.stock, 0) : null,
         oldPrice: hasDiscount ? p!.sellingPrice : null,
         salePrice,

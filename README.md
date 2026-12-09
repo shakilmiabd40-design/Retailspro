@@ -275,13 +275,13 @@ Transfers, owner money and "sales money received" move balances but never change
 - **All Products** (`/products`) — search by name/SKU/barcode, filter by category, brand,
   stock status, product status; bulk select → update stock / change category / change
   status / delete / export; CSV import & export; pagination (20/50/100).
-- **Add / Edit Product** (`/products/new`, `/products/[id]/edit`) — basic info, a single
-  **image URL** field (no file upload — paste a link, e.g. from Unsplash or your CDN),
-  pricing (cost/selling/discount), shoe attributes (gender, type, material, colors,
-  sizes), and a **Generate Variants** button that builds the full color × size matrix
-  with per-variant SKU/barcode/cost/price/stock.
-- **Product Details** (`/products/[id]`) — stock summary tiles, full variant table,
-  Edit / Update Stock / Print Barcode / Delete actions.
+- **Add / Edit Product** (`/products/new`, `/products/[id]/edit`) — basic info, a default
+  **image URL** plus an optional **image per colour** (no file upload — paste a link, e.g.
+  from Unsplash or your CDN), pricing (cost/selling/discount), shoe attributes (gender,
+  type, material, colors, sizes), and a **Generate Variants** button that builds the full
+  color × size matrix with per-variant SKU/barcode/cost/price/stock.
+- **Product Details** (`/products/[id]`) — stock summary tiles, colour image gallery, full
+  variant table, Edit / Update Stock / Print Barcode / Delete actions.
 - **Bulk Stock Update** (`/products/bulk-stock-update`) — search products, add them to
   a working set, then Set/Add/Remove stock across every selected variant at once.
 - **Shoe Stock Matrix** — an editable color × size grid (opened via "Update Stock" on

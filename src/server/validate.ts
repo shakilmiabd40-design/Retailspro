@@ -137,6 +137,13 @@ export function validateProduct(data: unknown): void {
   nonNegative(p.sellingPrice, "sellingPrice");
   nonNegative(p.discountPrice, "discountPrice");
 
+  if (p.colorImages !== undefined) {
+    if (!isObj(p.colorImages)) invalid("colorImages", "colorImages must map colour names to image URLs.");
+    for (const [color, url] of Object.entries(p.colorImages)) {
+      if (typeof url !== "string" || url.length > 2048) invalid(`colorImages.${color}`, "Each colour image must be a URL string.");
+    }
+  }
+
   if (p.variants !== undefined) {
     if (!Array.isArray(p.variants)) invalid("variants", "variants must be an array.");
     p.variants.forEach((raw, idx) => {

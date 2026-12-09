@@ -14,7 +14,7 @@ import { OrderTimeline } from "@/components/orders/order-timeline";
 import { CopyOrderInfoButton } from "@/components/orders/copy-order-info-button";
 import { CancelOrderModal } from "@/components/orders/cancel-order-modal";
 import { UpdateStatusModal } from "@/components/orders/update-status-modal";
-import { formatTaka } from "@/lib/products/utils";
+import { formatTaka, productImageFor } from "@/lib/products/utils";
 import {
   actualCourierCost,
   canCancelOrder,
@@ -289,15 +289,16 @@ export default function OrderDetailsPage() {
                 <tbody>
                   {order.items.map((i) => {
                     const product = getProduct(i.productId);
+                    const image = product ? productImageFor(product, i.color) : undefined;
                     return (
                       <tr key={i.id} className="border-t" style={{ borderColor: "var(--border-soft)" }}>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2.5">
                             <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ background: "var(--surface-2)" }}>
                               <ImageIcon size={14} style={{ color: "var(--text-faint)" }} />
-                              {product?.imageUrl && (
+                              {image && (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={product.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")} />
+                                <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")} />
                               )}
                             </span>
                             <span className="font-medium" style={{ color: "var(--text)" }}>
