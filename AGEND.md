@@ -6,7 +6,7 @@ Reduce initial load and large list/report transfer time without changing order, 
 
 ## Completed in the current working tree
 
-- Orders list API supports filters, pagination, summary totals, date validation, and status counts. Order page uses paginated rows and keeps financial/status summaries independent of the visible page.
+- Orders list API supports filters, pagination, summary totals, date validation, and status counts. Order page uses paginated rows and keeps financial/status summaries independent of the visible page; financial totals follow the active status/courier/settlement/search/date filters while status counts stay collection-wide so the tiles remain navigation.
 - Dashboard and finance KPI reads use server endpoints. Dashboard sends report data rather than loading it from client stores.
 - Accounting overview, trial balance, balance sheet, P&L, inventory, GRNI, and journal list have server query endpoints/pages. Accounting store avoids loading FIFO/movement/GRNI/AP collections for report screens.
 - POS, legacy accounting, and other large collections gained route-aware activation through `useCollection(..., enabled)`.
