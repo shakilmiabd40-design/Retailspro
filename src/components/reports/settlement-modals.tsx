@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useSettings } from "@/lib/settings/store";
 import { X } from "lucide-react";
 import { useSettlements } from "@/lib/settlements/store";
+import { DEFAULT_PAYOUT_ACCOUNT, PAYOUT_ACCOUNTS } from "@/lib/settlements/accounting";
 import type { SettlementRow } from "@/lib/settlements/compute";
 import { finalStatusDate } from "@/lib/reports/orders";
 import { taka, ymd } from "@/lib/reports/format";
@@ -54,6 +55,7 @@ export function RecordPayoutModal({ onClose }: { onClose: () => void }) {
   const [amount, setAmount] = useState(0);
   const [paidDate, setPaidDate] = useState(() => ymd(new Date()));
   const [reference, setReference] = useState("");
+  const [accountCode, setAccountCode] = useState<string>(DEFAULT_PAYOUT_ACCOUNT);
   const [alloc, setAlloc] = useState<Record<string, number>>({});
 
   const candidates = useMemo(
@@ -93,6 +95,7 @@ export function RecordPayoutModal({ onClose }: { onClose: () => void }) {
       amount,
       paidDate,
       reference,
+      accountCode,
       allocations: Object.entries(alloc).map(([orderId, a]) => ({ orderId, amount: a })),
     });
     if (!result.ok) {
@@ -137,6 +140,15 @@ export function RecordPayoutModal({ onClose }: { onClose: () => void }) {
             </Field>
             <Field label={requirePayoutReference ? "Reference note (required)" : "Reference note"}>
               <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Payment slip, bKash / bank ref" className={inputClass} style={inputStyle} />
+            </Field>
+            <Field label="Money received in">
+              <select value={accountCode} onChange={(e) => setAccountCode(e.target.value)} className={inputClass} style={inputStyle}>
+                {PAYOUT_ACCOUNTS.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
             </Field>
           </div>
 

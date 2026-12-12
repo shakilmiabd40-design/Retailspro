@@ -9,6 +9,8 @@ import type { PosInvoice, PosReturn } from "@/lib/pos/types";
 import { actualCourierCost, expectedCod, grossRevenue } from "@/lib/orders/utils";
 import { allocateLandedCost, consumeFifo } from "@/lib/accounting/fifo";
 import { bumpRev } from "@/server/seed";
+import type { SettlementData } from "@/lib/settlements/types";
+import { payoutJournalId, payoutLines, payoutNarration, payoutsToPost, payoutSourceId } from "@/lib/settlements/accounting";
 
 type Change<T> = { before?: T; after?: T };
 export type AccountingChanges = {
@@ -18,6 +20,8 @@ export type AccountingChanges = {
   pos_invoices?: Map<string, Change<PosInvoice>>;
   pos_returns?: Map<string, Change<PosReturn>>;
   stock_adjustments?: Map<string, Change<StockAdjustment>>;
+  /** The courier payout list before / after a save: new payouts are booked, deleted ones reversed. */
+  settlements?: { before?: SettlementData; after?: SettlementData };
 };
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -73,6 +77,24 @@ export async function postAccountingChanges(client: PoolClient, changes: Account
     if (await insertRecord(client, "journal_entries", entry, actor)) await bumpRev(client, "journal_entries");
     return entry;
   };
+
+  // Courier payouts: the money the courier remitted arrives in the cash / bank / bKash account that was chosen.
+  if (changes.settlements) {
+    const { post, reverse } = payoutsToPost(changes.settlements.before, changes.settlements.after);
+    for (const p of post) {
+      await insertJournal({ id: payoutJournalId(p), source: "system", sourceId: payoutSourceId(p), date: p.paidDate, ref: p.payoutNumber, narration: payoutNarration(p), lines: payoutLines(p) });
+    }
+    for (const p of reverse) {
+      const { rows } = await client.query<{ data: JournalEntry }>("select data from app_records where collection='journal_entries' and data->>'sourceId'=$1 limit 1", [payoutSourceId(p)]);
+      const original = rows[0]?.data;
+      if (!original) continue; // paid before this feature, or never booked: nothing to undo
+      await insertJournal({
+        id: `${payoutJournalId(p)}-REV`, source: "reversal", sourceId: `${payoutSourceId(p)}:reversal`, date: dateOf(undefined), ref: p.payoutNumber,
+        narration: `Reversal of courier settlement ${p.payoutNumber} (payout deleted)`,
+        lines: original.lines.flatMap((l) => (l.accountCode ? [{ code: l.accountCode, debit: l.credit, credit: l.debit }] : [])),
+      });
+    }
+  }
 
   const receiptChanges: Map<string, Change<PurchaseOrder>> = changes.purchase_orders ?? new Map<string, Change<PurchaseOrder>>();
   for (const [poId, change] of receiptChanges) {

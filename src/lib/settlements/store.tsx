@@ -13,6 +13,7 @@ export interface NewPayoutInput {
   amount: number;
   paidDate: string;
   reference?: string;
+  accountCode?: string;
   allocations: PayoutAllocation[];
 }
 
@@ -86,6 +87,7 @@ export function SettlementsProvider({ children }: { children: ReactNode }) {
           amount: input.amount,
           paidDate: input.paidDate,
           reference: input.reference?.trim() || undefined,
+          accountCode: input.accountCode,
           allocations,
           createdAt: new Date().toISOString(),
         };

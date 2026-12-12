@@ -14,6 +14,7 @@ import type { Product } from "@/lib/products/types";
 import type { JournalEntry, ChartOfAccount, AccountingPeriod } from "@/lib/accounting/gl-types";
 import { assertJournalMutation } from "@/server/accounting/guards";
 import { postAccountingChanges, type AccountingChanges } from "@/server/accounting/auto-post";
+import type { SettlementData } from "@/lib/settlements/types";
 import { sendNewOrderNotificationEmail } from "@/server/order-notification-email";
 import { checkLowStockPush, pushNewOrder } from "@/server/push/events";
 
@@ -178,6 +179,12 @@ export const POST = route(async (req) => {
     }
 
     for (const [key, change] of Object.entries(documents)) {
+      // The saved payout list is what a new save is compared with, so only new / deleted payouts reach the books.
+      let settlementsBefore: SettlementData | undefined;
+      if (key === "settlements") {
+        const { rows } = await client.query<{ data: SettlementData }>("select data from app_documents where key = 'settlements' for update");
+        settlementsBefore = rows[0]?.data;
+      }
       if (key === "settings") {
         const { rows } = await client.query<{ data: Record<string, unknown> }>("select data from app_documents where key = 'settings' for update");
         const current = rows[0]?.data ?? {};
@@ -215,6 +222,7 @@ export const POST = route(async (req) => {
       else {
         docVersions[key] = r.rows[0].version;
         revs[key] = await bumpRev(client, key);
+        if (key === "settlements") accountingChanges.settlements = { before: settlementsBefore, after: change.data as SettlementData };
       }
     }
 
@@ -251,7 +259,7 @@ export const POST = route(async (req) => {
 
     if (conflicts.length) throw new ApiError(409, "conflict", "Someone else changed this data first.", { conflicts });
 
-    if (Object.values(accountingChanges).some((changes) => changes?.size)) {
+    if (accountingChanges.settlements || Object.entries(accountingChanges).some(([name, changes]) => name !== "settlements" && (changes as Map<unknown, unknown> | undefined)?.size)) {
       try {
         await postAccountingChanges(client, accountingChanges, actor);
       } catch (err) {

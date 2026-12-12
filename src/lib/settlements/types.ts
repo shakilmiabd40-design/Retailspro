@@ -13,6 +13,8 @@ export interface CourierPayout {
   /** YYYY-MM-DD */
   paidDate: string;
   reference?: string;
+  /** Where the money arrived: a cash / bank / bKash account code from the chart of accounts (default 1030). */
+  accountCode?: string;
   allocations: PayoutAllocation[];
   createdAt: string;
 }

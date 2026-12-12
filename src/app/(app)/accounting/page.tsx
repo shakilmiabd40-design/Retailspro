@@ -7,6 +7,7 @@ import { api } from "@/lib/persist/api";
 import { useAccess } from "@/lib/settings/access";
 import { PeriodBar, usePeriod } from "@/components/accounting/period-bar";
 import { HistoryConversionCard } from "@/components/accounting/history-conversion-card";
+import { SettlementBackfillCard } from "@/components/accounting/settlement-backfill-card";
 import { KpiGrid, ReportHeader } from "@/components/reports/kpi";
 import { taka } from "@/lib/reports/format";
 
@@ -50,6 +51,7 @@ export default function AccountingOverviewPage() {
       <ReportHeader title="Accounting" description="Double-entry accounts, FIFO inventory valuation, and posting controls." />
       <PeriodBar period={period} />
       <HistoryConversionCard />
+      <SettlementBackfillCard />
       <nav className="flex flex-wrap gap-2 text-[12px]">
         {links.map(([label, href]) => <Link key={href} className="rounded-lg border px-3 py-1.5" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }} href={href}>{label}</Link>)}
       </nav>
