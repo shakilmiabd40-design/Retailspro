@@ -2,7 +2,7 @@ import { tx } from "@/server/db";
 import { ApiError, json, readJson, route } from "@/server/http";
 import { requireAuth, roleHas } from "@/server/auth";
 import { canWrite, COLLECTION_ACCESS, DOCUMENT_ACCESS, isCollection, isDocument } from "@/server/collections";
-import { validateOrder, validateProduct } from "@/server/validate";
+import { validateOrder, validateProduct, validatePurchaseOrder } from "@/server/validate";
 import { canSeeProductCost, preserveProductCost, preserveSteadfastSecrets } from "@/server/redact";
 import { bumpRev } from "@/server/seed";
 import { DEFAULT_SETTINGS } from "@/lib/settings/defaults";
@@ -108,6 +108,7 @@ export const POST = route(async (req) => {
         // persist values that would corrupt stock and money maths. Throws ApiError(422) → whole batch rolls back.
         if (name === "orders") validateOrder(data);
         else if (name === "products") validateProduct(data);
+        else if (name === "purchase_orders") validatePurchaseOrder(data);
         effective.set(u.id, data);
         if (name === "journal_entries") journalMutations.push({ previous: before.get(u.id) as JournalEntry | undefined, next: data as unknown as JournalEntry });
         if (name === "accounting_periods") periodMutations.push({ previous: before.get(u.id) as AccountingPeriod | undefined, next: data as unknown as AccountingPeriod });

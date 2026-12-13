@@ -7,8 +7,8 @@ import { useProducts } from "@/lib/products/store";
 import type { StockUpdate } from "@/lib/products/store";
 import { useCollection } from "@/lib/persist/hooks";
 import { takeNumberOrFallback } from "@/lib/persist/numbers";
-import { isFullyReceived } from "./utils";
-import type { POItem, POStatus, PurchaseOrder, ReceivingLine } from "./types";
+import { isFullyReceived, poPayments } from "./utils";
+import type { POItem, POStatus, PoPayment, PoPaymentMethod, PurchaseOrder, ReceivingLine } from "./types";
 
 
 export type NewPoInput = {
@@ -20,6 +20,14 @@ export type NewPoInput = {
   shippingCost: number;
   discount: number;
   status: "draft" | "approved";
+};
+
+export type NewPoPaymentInput = {
+  date: string;
+  amount: number;
+  method: PoPaymentMethod;
+  reference?: string;
+  note?: string;
 };
 
 interface PurchaseOrdersContextValue {
@@ -35,6 +43,10 @@ interface PurchaseOrdersContextValue {
   cancelPo: (id: string) => void;
   deletePo: (id: string) => { ok: true } | { ok: false; error: string };
   receiveStock: (id: string, lines: ReceivingLine[], note?: string) => void;
+  /** Record a (partial) supplier payment against a PO. */
+  addPayment: (id: string, input: NewPoPaymentInput) => void;
+  /** Delete a recorded payment; the accounting journal is reversed on the server. */
+  removePayment: (id: string, paymentId: string) => void;
 }
 
 const PurchaseOrdersContext = createContext<PurchaseOrdersContextValue | null>(null);
@@ -61,6 +73,7 @@ export function PurchaseOrdersProvider({ children }: { children: ReactNode }) {
       shippingCost: input.shippingCost,
       discount: input.discount,
       receivings: [],
+      payments: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -122,8 +135,26 @@ export function PurchaseOrdersProvider({ children }: { children: ReactNode }) {
     });
   }
 
+  function addPayment(id: string, input: NewPoPaymentInput) {
+    const now = new Date().toISOString();
+    const payment: PoPayment = {
+      id: crypto.randomUUID(),
+      date: input.date,
+      amount: Math.round((Number(input.amount) + Number.EPSILON) * 100) / 100,
+      method: input.method,
+      reference: input.reference?.trim() || undefined,
+      note: input.note?.trim() || undefined,
+      createdAt: now,
+    };
+    updatePo(id, (p) => ({ ...p, payments: [...poPayments(p), payment] }));
+  }
+
+  function removePayment(id: string, paymentId: string) {
+    updatePo(id, (p) => ({ ...p, payments: poPayments(p).filter((payment) => payment.id !== paymentId) }));
+  }
+
   const value = useMemo<PurchaseOrdersContextValue>(
-    () => ({ purchaseOrders, hydrated, loaded: sourceLoaded, getPo, createPo, updatePo, approvePo, sendPo, cancelPo, deletePo, receiveStock }),
+    () => ({ purchaseOrders, hydrated, loaded: sourceLoaded, getPo, createPo, updatePo, approvePo, sendPo, cancelPo, deletePo, receiveStock, addPayment, removePayment }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [purchaseOrders, hydrated, sourceLoaded]
   );

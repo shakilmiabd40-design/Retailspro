@@ -382,6 +382,12 @@ accordingly. All four use the same storage as Products and Orders.
   differ from the PO's original cost), and it's added straight to real product
   stock via the same `bulkUpdateStock` used by Products' Bulk Stock Update. A
   PO with any receiving history can only be Cancelled, never deleted.
+  **Record Payment** on a PO records full or partial supplier payments (date,
+  amount, cash / bank / bKash, reference). Paid and due are shown on the PO,
+  the PO list and the purchase/supplier reports. Each payment posts
+  `Dr GRNI / Cr cash-bank` in the same sync transaction (a deleted payment is
+  reversed), so the GRNI liability the receipt created is cleared as the
+  supplier is paid.
 - **Returns** (`/returns`) — Customer Returns only accept **Delivered** orders
   as a reference (validated in `src/lib/returns/store.tsx`, with a clear error
   otherwise) since nothing was actually sold on any other status. Marking a

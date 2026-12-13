@@ -244,6 +244,10 @@ export interface PurchaseReportRow {
   pending: number;
   cost: number;
   pendingValue: number;
+  /** Recorded supplier payments on the PO (whole-PO figure, not narrowed by product filters). */
+  paid: number;
+  /** What is still owed on the PO: grand total − paid. */
+  due: number;
   receivedInPeriodQty: number;
   receivedInPeriodValue: number;
 }
@@ -273,6 +277,8 @@ export interface PurchaseKpis {
   totalCost: number;
   pendingQty: number;
   pendingValue: number;
+  totalPaid: number;
+  totalDue: number;
 }
 
 export interface PurchaseReport {
@@ -291,6 +297,10 @@ export interface SupplierReportRow {
   receivedQty: number;
   returnQty: number;
   returnValue: number;
+  /** Recorded supplier payments on the counted POs (whole-PO figures, not period-scoped). */
+  paid: number;
+  /** What is still owed on the counted POs. */
+  due: number;
   /** Business day of the last purchase counted for this supplier. */
   lastPurchaseDay: string | null;
 }
@@ -300,6 +310,8 @@ export interface SupplierKpis {
   receivedQty: number;
   returnQty: number;
   returnValue: number;
+  totalPaid: number;
+  totalDue: number;
 }
 
 export interface SupplierReport {

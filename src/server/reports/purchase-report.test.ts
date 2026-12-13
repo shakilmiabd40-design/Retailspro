@@ -24,6 +24,7 @@ const po = (over: Partial<PurchaseOrder> = {}): PurchaseOrder => ({
   receivings: [
     { id: "r1", date: "2026-11-01T10:00:00.000Z", items: [{ variantId: "v1", qty: 4, unitCost: 800 }] },
   ],
+  payments: [],
   createdAt: "2026-11-01T09:00:00.000Z",
   updatedAt: "2026-11-01T10:00:00.000Z",
   ...over,
@@ -50,6 +51,8 @@ test("Purchase report counts only counted purchase orders and adds shipping to t
   assert.equal(report.rows[0].cost, 8100); // 10 × 800 + 100 shipping
   assert.equal(report.rows[0].pending, 6);
   assert.equal(report.rows[0].pendingValue, 4800);
+  assert.equal(report.rows[0].paid, 0);
+  assert.equal(report.rows[0].due, 8100);
   assert.deepEqual(report.kpis, {
     purchaseOrders: 1,
     qtyOrdered: 10,
@@ -58,7 +61,24 @@ test("Purchase report counts only counted purchase orders and adds shipping to t
     totalCost: 8100,
     pendingQty: 6,
     pendingValue: 4800,
+    totalPaid: 0,
+    totalDue: 8100,
   });
+});
+
+test("Purchase report shows recorded supplier payments and what is still due", () => {
+  const report = buildPurchaseReport(
+    [po({ payments: [
+      { id: "p1", date: "2026-11-01", amount: 4050, method: "mobile_banking", createdAt: "2026-11-01T10:00:00.000Z" },
+      { id: "p2", date: "2026-11-02", amount: 4050, method: "cash", createdAt: "2026-11-02T10:00:00.000Z" },
+    ] })],
+    { ...baseOptions, dateType: "po_created" },
+  );
+
+  assert.equal(report.rows[0].paid, 8100);
+  assert.equal(report.rows[0].due, 0);
+  assert.equal(report.kpis.totalPaid, 8100);
+  assert.equal(report.kpis.totalDue, 0);
 });
 
 test("Purchase report in GRN mode only lists receipts inside the period", () => {
@@ -117,7 +137,7 @@ const supplierReturn = (over: Partial<ReturnRecord> = {}): ReturnRecord => ({
 });
 
 test("Supplier report values purchases and returns per supplier", () => {
-  const report = buildSupplierReport([po()], [supplierReturn()], {
+  const report = buildSupplierReport([po({ payments: [{ id: "pay-1", date: "2026-11-01", amount: 4050, method: "mobile_banking", createdAt: "2026-11-01T10:00:00.000Z" }] })], [supplierReturn()], {
     from: "2026-11-01",
     to: "2026-11-01",
     dateType: "grn",
@@ -134,8 +154,10 @@ test("Supplier report values purchases and returns per supplier", () => {
   assert.equal(row.receivedQty, 4);
   assert.equal(row.returnQty, 2);
   assert.equal(row.returnValue, 1600);
+  assert.equal(row.paid, 4050);
+  assert.equal(row.due, 4050); // 8100 total − 4050 paid
   assert.equal(row.lastPurchaseDay, "2026-11-01");
-  assert.deepEqual(report.kpis, { totalPurchase: 3200, receivedQty: 4, returnQty: 2, returnValue: 1600 });
+  assert.deepEqual(report.kpis, { totalPurchase: 3200, receivedQty: 4, returnQty: 2, returnValue: 1600, totalPaid: 4050, totalDue: 4050 });
 });
 
 test("Supplier report hides the return value when the caller may not see cost", () => {

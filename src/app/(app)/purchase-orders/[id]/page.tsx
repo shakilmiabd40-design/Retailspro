@@ -3,26 +3,30 @@
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Pencil, Ban, Trash2, PackageCheck, Printer, CheckCircle2, Send } from "lucide-react";
+import { ArrowLeft, Pencil, Ban, Trash2, PackageCheck, Printer, CheckCircle2, Send, Wallet } from "lucide-react";
 import { usePurchaseOrders } from "@/lib/purchase-orders/store";
 import { useSuppliers } from "@/lib/suppliers/store";
 import { useToast } from "@/components/toast";
 import { useSettings } from "@/lib/settings/store";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PoStatusBadge } from "@/components/purchase-orders/status-badge";
+import { RecordPaymentModal } from "@/components/purchase-orders/record-payment-modal";
 import { formatTaka } from "@/lib/products/utils";
-import { canCancelPo, canDeletePo, canEditPo, canReceivePo, poGrandTotal, poSubtotal } from "@/lib/purchase-orders/utils";
+import { canCancelPo, canDeletePo, canEditPo, canReceivePo, canRecordPayment, PO_PAYMENT_METHOD_LABELS, poDue, poGrandTotal, poPaid, poPayments, poSubtotal } from "@/lib/purchase-orders/utils";
+import type { PoPayment } from "@/lib/purchase-orders/types";
 
 export default function PurchaseOrderDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { getPo, hydrated, approvePo, sendPo, cancelPo, deletePo } = usePurchaseOrders();
+  const { getPo, hydrated, approvePo, sendPo, cancelPo, deletePo, removePayment } = usePurchaseOrders();
   const { getSupplier } = useSuppliers();
   const showToast = useToast();
   const { settings } = useSettings();
   const po = getPo(params.id);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentToDelete, setPaymentToDelete] = useState<PoPayment | null>(null);
 
   if (!hydrated) return <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>Loading…</p>;
 
@@ -104,6 +108,12 @@ export default function PurchaseOrderDetailsPage() {
               Receive Stock
             </Link>
           )}
+          {canRecordPayment(po) && (
+            <button onClick={() => setPaymentOpen(true)} className="focus-ring flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-medium" style={{ borderColor: "var(--brand)", color: "var(--brand)" }}>
+              <Wallet size={14} />
+              Record Payment
+            </button>
+          )}
           {canEditPo(po) && (
             <Link href={`/purchase-orders/${po.id}/edit`} className="focus-ring flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-medium" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
               <Pencil size={14} />
@@ -167,6 +177,8 @@ export default function PurchaseOrderDetailsPage() {
             <div className="flex justify-between"><span style={{ color: "var(--text-muted)" }}>Shipping</span><span style={{ color: "var(--text)" }}>{formatTaka(po.shippingCost, 2)}</span></div>
             <div className="flex justify-between"><span style={{ color: "var(--text-muted)" }}>Discount</span><span style={{ color: "var(--text)" }}>- {formatTaka(po.discount, 2)}</span></div>
             <div className="flex justify-between border-t pt-2 text-[14px] font-semibold" style={{ borderColor: "var(--border)" }}><span style={{ color: "var(--text)" }}>Grand Total</span><span style={{ color: "var(--brand)" }}>{formatTaka(poGrandTotal(po), 2)}</span></div>
+            <div className="flex justify-between"><span style={{ color: "var(--text-muted)" }}>Paid</span><span style={{ color: poPaid(po) > 0 ? "var(--green)" : "var(--text)" }}>{formatTaka(poPaid(po), 2)}</span></div>
+            <div className="flex justify-between text-[14px] font-semibold"><span style={{ color: "var(--text-muted)" }}>Due</span><span style={{ color: poDue(po) > 0.009 ? "var(--red)" : "var(--green)" }}>{formatTaka(poDue(po), 2)}</span></div>
           </div>
         </div>
 
@@ -187,6 +199,56 @@ export default function PurchaseOrderDetailsPage() {
         </div>
       </div>
 
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
+          <div>
+            <p className="text-[14px] font-semibold" style={{ color: "var(--text)" }}>Supplier Payments</p>
+            <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>Part payments are allowed — the due updates automatically.</p>
+          </div>
+          {canRecordPayment(po) && (
+            <button onClick={() => setPaymentOpen(true)} className="focus-ring flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-semibold text-white" style={{ background: "var(--brand)" }}>
+              <Wallet size={13} />
+              Record Payment
+            </button>
+          )}
+        </div>
+        {poPayments(po).length === 0 ? (
+          <p className="px-5 pb-5 text-[12.5px]" style={{ color: "var(--text-muted)" }}>No payments recorded yet. Due {formatTaka(poDue(po), 2)}.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-left text-[12.5px]">
+              <thead>
+                <tr style={{ background: "var(--surface-2)", color: "var(--text-faint)" }}>
+                  <th className="px-5 py-2.5 font-medium">Date</th>
+                  <th className="px-3 py-2.5 font-medium">Paid from</th>
+                  <th className="px-3 py-2.5 font-medium">Reference / Note</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Amount</th>
+                  <th className="w-10 px-5 py-2.5" />
+                </tr>
+              </thead>
+              <tbody>
+                {[...poPayments(po)].reverse().map((payment) => (
+                  <tr key={payment.id} className="border-t" style={{ borderColor: "var(--border-soft)" }}>
+                    <td className="px-5 py-2.5" style={{ color: "var(--text-muted)" }}>{payment.date}</td>
+                    <td className="px-3 py-2.5" style={{ color: "var(--text-muted)" }}>{PO_PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}</td>
+                    <td className="px-3 py-2.5" style={{ color: "var(--text-muted)" }}>
+                      {payment.reference || "—"}
+                      {payment.note && <span className="block text-[11px]" style={{ color: "var(--text-faint)" }}>{payment.note}</span>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums" style={{ color: "var(--text)" }}>{formatTaka(payment.amount, 2)}</td>
+                    <td className="px-5 py-2.5 text-right">
+                      <button onClick={() => setPaymentToDelete(payment)} aria-label="Delete payment" title="Delete payment" className="focus-ring rounded-md p-1.5" style={{ color: "var(--red)" }}>
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <ConfirmDialog
         open={confirmCancel}
         title="Cancel purchase order"
@@ -198,7 +260,7 @@ export default function PurchaseOrderDetailsPage() {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete purchase order"
-        message={`Delete PO #${po.poNumber}? This cannot be undone.`}
+        message={`Delete PO #${po.poNumber}? This cannot be undone.${poPayments(po).length ? " Its recorded supplier payments will be reversed in the books." : ""}`}
         confirmLabel="Delete"
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {
@@ -208,6 +270,21 @@ export default function PurchaseOrderDetailsPage() {
           if (result.ok) router.push("/purchase-orders");
         }}
       />
+      <ConfirmDialog
+        open={!!paymentToDelete}
+        title="Delete supplier payment"
+        message={paymentToDelete ? `Delete the ${formatTaka(paymentToDelete.amount, 2)} payment from ${paymentToDelete.date}? The due goes back up and the accounting entry is reversed.` : ""}
+        confirmLabel="Delete payment"
+        onCancel={() => setPaymentToDelete(null)}
+        onConfirm={() => {
+          if (paymentToDelete) {
+            removePayment(po.id, paymentToDelete.id);
+            showToast("Payment deleted");
+          }
+          setPaymentToDelete(null);
+        }}
+      />
+      {paymentOpen && <RecordPaymentModal po={po} onClose={() => setPaymentOpen(false)} />}
     </>
   );
 }

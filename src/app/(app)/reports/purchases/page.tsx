@@ -65,6 +65,8 @@ export default function PurchaseReportPage() {
     { key: "received", header: "Qty Received", align: "right", value: (row) => row.received, total: (r) => num(sum(r, (row) => row.received)) },
     { key: "pending", header: "Pending Qty", align: "right", value: (row) => row.pending, total: (r) => num(sum(r, (row) => row.pending)) },
     { key: "cost", header: "Purchase Cost", align: "right", value: (row) => row.cost, cell: (row) => taka(row.cost), total: (r) => taka(sum(r, (row) => row.cost)) },
+    { key: "paid", header: "Paid", align: "right", value: (row) => row.paid, cell: (row) => taka(row.paid), total: (r) => taka(sum(r, (row) => row.paid)) },
+    { key: "due", header: "Due", align: "right", value: (row) => row.due, cell: (row) => taka(row.due), total: (r) => taka(sum(r, (row) => row.due)) },
     { key: "pv", header: "Pending Value", align: "right", value: (row) => row.pendingValue, cell: (row) => taka(row.pendingValue), total: (r) => taka(sum(r, (row) => row.pendingValue)) },
   ];
 
@@ -95,7 +97,7 @@ export default function PurchaseReportPage() {
       <FilterBar state={state} dateTypes={DATE_TYPES} supplier product groupBy />
       <RuleNote>
         {grnMode ? "GRN date: purchase orders that received stock in this period; the receiving table only shows receipts in the period." : "PO created date: purchase orders created in this period, with every receipt against them."} Draft and cancelled purchase orders are left out.
-        {f.category !== "all" || f.brand !== "all" || f.productId !== "all" || f.sku.trim() ? " Shipping and discount are left out while product filters are on." : ""} Report days use the Asia/Dhaka business day.
+        {f.category !== "all" || f.brand !== "all" || f.productId !== "all" || f.sku.trim() ? " Shipping and discount are left out while product filters are on." : ""} Paid and Due are whole-PO figures and are not narrowed by product filters. Report days use the Asia/Dhaka business day.
       </RuleNote>
 
       <KpiGrid
@@ -106,6 +108,8 @@ export default function PurchaseReportPage() {
           { label: "Total purchase cost", value: taka(kpis.totalCost), tone: "brand" },
           { label: "Pending receiving qty", value: num(kpis.pendingQty), tone: "warn" },
           { label: "Pending receiving value", value: taka(kpis.pendingValue), tone: "warn" },
+          { label: "Paid to suppliers", value: taka(kpis.totalPaid), tone: "good" },
+          { label: "Outstanding due", value: taka(kpis.totalDue), tone: kpis.totalDue > 0 ? "warn" : "neutral" },
         ]}
       />
 

@@ -26,6 +26,23 @@ export interface ReceivingEntry {
   note?: string;
 }
 
+/** How the shop paid the supplier. Each method is backed by a chart-of-accounts code. */
+export type PoPaymentMethod = "cash" | "bank" | "mobile_banking";
+
+/** One (possibly partial) payment made against a purchase order. Several can exist per PO. */
+export interface PoPayment {
+  id: string;
+  /** Payment day, YYYY-MM-DD. */
+  date: string;
+  amount: number;
+  method: PoPaymentMethod;
+  /** Transaction id, cheque number or bKash reference. */
+  reference?: string;
+  note?: string;
+  createdAt: string;
+  createdBy?: string;
+}
+
 export interface PurchaseOrder {
   id: string;
   poNumber: string;
@@ -38,6 +55,8 @@ export interface PurchaseOrder {
   shippingCost: number;
   discount: number;
   receivings: ReceivingEntry[];
+  /** Partial/full supplier payments. Older records have none, so read it through `poPayments()`. */
+  payments?: PoPayment[];
   createdAt: string;
   updatedAt: string;
 }

@@ -11,6 +11,7 @@ import { allocateLandedCost, consumeFifo } from "@/lib/accounting/fifo";
 import { bumpRev } from "@/server/seed";
 import type { SettlementData } from "@/lib/settlements/types";
 import { payoutJournalId, payoutLines, payoutNarration, payoutsToPost, payoutSourceId } from "@/lib/settlements/accounting";
+import { paymentJournalId, paymentNarration, paymentsToPost, paymentSourceId, supplierPaymentLines } from "@/lib/purchase-orders/accounting";
 
 type Change<T> = { before?: T; after?: T };
 export type AccountingChanges = {
@@ -77,6 +78,21 @@ export async function postAccountingChanges(client: PoolClient, changes: Account
     if (await insertRecord(client, "journal_entries", entry, actor)) await bumpRev(client, "journal_entries");
     return entry;
   };
+  /** Undo the journal booked for a source id (no-op when it was never booked). */
+  const reverseJournalBySource = async (sourceId: string, args: { id: string; date: string; ref: string; narration: string }) => {
+    const { rows } = await client.query<{ data: JournalEntry }>("select data from app_records where collection='journal_entries' and data->>'sourceId'=$1 limit 1", [sourceId]);
+    const original = rows[0]?.data;
+    if (!original) return;
+    await insertJournal({
+      id: args.id,
+      source: "reversal",
+      sourceId: `${sourceId}:reversal`,
+      date: args.date,
+      ref: args.ref,
+      narration: args.narration,
+      lines: original.lines.flatMap((l) => (l.accountCode ? [{ code: l.accountCode, debit: l.credit, credit: l.debit }] : [])),
+    });
+  };
 
   // Courier payouts: the money the courier remitted arrives in the cash / bank / bKash account that was chosen.
   if (changes.settlements) {
@@ -98,8 +114,19 @@ export async function postAccountingChanges(client: PoolClient, changes: Account
 
   const receiptChanges: Map<string, Change<PurchaseOrder>> = changes.purchase_orders ?? new Map<string, Change<PurchaseOrder>>();
   for (const [poId, change] of receiptChanges) {
-    if (!change.after) continue;
     const po = change.after;
+    if (!po) {
+      // Deleting a PO that only has payments (deletion is blocked once stock was received): undo them.
+      for (const payment of change.before?.payments ?? []) {
+        await reverseJournalBySource(paymentSourceId(poId, payment.id), {
+          id: `${paymentJournalId(payment.id)}-REV`,
+          date: dateOf(undefined),
+          ref: change.before?.poNumber ?? payment.id,
+          narration: `Reversal of supplier payment · ${change.before?.poNumber ?? payment.id} (PO deleted)`,
+        });
+      }
+      continue;
+    }
     const oldReceiptIds = new Set((change.before?.receivings ?? []).map((r: PurchaseOrder["receivings"][number]) => r.id));
     const addedReceipts = (po.receivings ?? []).filter((r: PurchaseOrder["receivings"][number]) => !oldReceiptIds.has(r.id));
     for (const receipt of addedReceipts) {
@@ -131,6 +158,29 @@ export async function postAccountingChanges(client: PoolClient, changes: Account
         await bumpRev(client, "inventory_movements");
         await bumpRev(client, "grni");
       }
+    }
+
+    // Supplier payments: money leaves the chosen account and clears that much of the GRNI liability
+    // the receipts created. Deleting a payment reverses its journal; saved payments are left alone.
+    const { post: newPayments, reverse: removedPayments } = paymentsToPost(change.before, po);
+    for (const payment of newPayments) {
+      await insertJournal({
+        id: paymentJournalId(payment.id),
+        source: "po_payment",
+        sourceId: paymentSourceId(poId, payment.id),
+        date: dateOf(payment.date || po.poDate),
+        ref: po.poNumber,
+        narration: paymentNarration(po, payment),
+        lines: supplierPaymentLines(payment),
+      });
+    }
+    for (const payment of removedPayments) {
+      await reverseJournalBySource(paymentSourceId(poId, payment.id), {
+        id: `${paymentJournalId(payment.id)}-REV`,
+        date: dateOf(undefined),
+        ref: po.poNumber,
+        narration: `Reversal of supplier payment · ${po.poNumber}`,
+      });
     }
   }
 

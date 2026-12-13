@@ -16,7 +16,7 @@
  */
 
 import type { PurchaseOrder, POItem } from "@/lib/purchase-orders/types";
-import { poGrandTotal } from "@/lib/purchase-orders/utils";
+import { poDue, poGrandTotal, poPaid } from "@/lib/purchase-orders/utils";
 import { matchesProductFilters, type ProductFilterFields, type ProductMeta } from "@/lib/reports/orders";
 import type { PurchaseGrnRow, PurchaseKpis, PurchaseReport, PurchaseReportRow } from "@/lib/reports/types";
 import { dayInRange } from "./business-day";
@@ -111,6 +111,8 @@ export function buildPurchaseReport(purchaseOrders: PurchaseOrder[], options: Pu
       pending,
       cost: productFilterOn ? items.reduce((sum, item) => sum + item.qtyOrdered * item.unitCost, 0) : poGrandTotal(po),
       pendingValue: items.reduce((sum, item) => sum + Math.max(0, item.qtyOrdered - item.qtyReceived) * item.unitCost, 0),
+      paid: poPaid(po),
+      due: poDue(po),
       receivedInPeriodQty: inPeriod.reduce((sum, line) => sum + line.qty, 0),
       receivedInPeriodValue: inPeriod.reduce((sum, line) => sum + line.value, 0),
     });
@@ -145,6 +147,8 @@ export function buildPurchaseReport(purchaseOrders: PurchaseOrder[], options: Pu
     totalCost: rows.reduce((sum, row) => sum + row.cost, 0),
     pendingQty: rows.reduce((sum, row) => sum + row.pending, 0),
     pendingValue: rows.reduce((sum, row) => sum + row.pendingValue, 0),
+    totalPaid: rows.reduce((sum, row) => sum + row.paid, 0),
+    totalDue: rows.reduce((sum, row) => sum + row.due, 0),
   };
 
   return { rows, grn, kpis };

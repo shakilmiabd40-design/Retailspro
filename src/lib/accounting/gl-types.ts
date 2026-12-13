@@ -44,7 +44,7 @@ export interface JournalEntry {
   date: string;
   ref?: string;
   narration: string;
-  source: "manual" | "po_receipt" | "supplier_invoice" | "sale" | "pos_sale" | "return" | "stock_adjustment" | "transfer" | "reversal" | "system";
+  source: "manual" | "po_receipt" | "po_payment" | "supplier_invoice" | "sale" | "pos_sale" | "return" | "stock_adjustment" | "transfer" | "reversal" | "system";
   sourceId?: string;
   status: JournalStatus;
   lines: JournalLine[];

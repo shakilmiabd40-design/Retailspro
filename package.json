@@ -22,6 +22,7 @@
     "test:barcode": "npx --yes tsx --test src/lib/settings/barcode.test.ts",
     "test:geo": "npx --yes tsx --test src/lib/orders/geo.test.ts",
     "test:payout-accounting": "npx --yes tsx --test src/lib/settlements/accounting.test.ts",
+    "test:purchase-payments": "npx --yes tsx --test src/lib/purchase-orders/accounting.test.ts",
     "test:push": "npx --yes tsx --test src/server/push/rules.test.ts",
     "test:status-flow": "npx --yes tsx --test src/lib/orders/status-flow.test.ts",
     "test:auth": "npx --yes tsx --test --conditions=react-server src/server/auth.test.ts",

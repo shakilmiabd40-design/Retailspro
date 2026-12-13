@@ -61,6 +61,8 @@ export function buildSupplierReport(
       receivedQty: 0,
       returnQty: 0,
       returnValue: 0,
+      paid: 0,
+      due: 0,
       lastPurchaseDay: null,
     });
   }
@@ -71,6 +73,8 @@ export function buildSupplierReport(
     target.poCount += 1;
     target.purchase += grnMode ? row.receivedInPeriodValue : row.cost;
     target.receivedQty += grnMode ? row.receivedInPeriodQty : row.received;
+    target.paid += row.paid;
+    target.due += row.due;
     if (!target.lastPurchaseDay || row.sortDay > target.lastPurchaseDay) target.lastPurchaseDay = row.sortDay;
   }
 
@@ -100,6 +104,8 @@ export function buildSupplierReport(
     receivedQty: list.reduce((sum, row) => sum + row.receivedQty, 0),
     returnQty: list.reduce((sum, row) => sum + row.returnQty, 0),
     returnValue: list.reduce((sum, row) => sum + row.returnValue, 0),
+    totalPaid: list.reduce((sum, row) => sum + row.paid, 0),
+    totalDue: list.reduce((sum, row) => sum + row.due, 0),
   };
 
   return { rows: list, kpis };

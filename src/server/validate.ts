@@ -2,6 +2,7 @@ import "server-only";
 import { ApiError } from "./http";
 import type { Order, OrderStatus } from "@/lib/orders/types";
 import type { Product } from "@/lib/products/types";
+import type { PurchaseOrder } from "@/lib/purchase-orders/types";
 
 /**
  * Server-side invariant checks for the records the dashboard's sync API stores.
@@ -126,6 +127,38 @@ export function validateOrder(data: unknown): void {
       nonNegative(raw.givenValue, `exchanges[${idx}].givenValue`);
       if (typeof raw.cashDifference !== "number" || !Number.isFinite(raw.cashDifference) || Math.abs(raw.cashDifference - (givenValue - returnedValue)) > EPSILON || Math.abs(raw.returnedValue - returnedValue) > EPSILON || Math.abs(raw.givenValue - givenValue) > EPSILON) invalid(`exchanges[${idx}].cashDifference`, "Exchange values and cash difference do not balance.");
     }
+  }
+}
+
+const PO_PAYMENT_METHODS = ["cash", "bank", "mobile_banking"];
+
+/**
+ * Purchase-order invariants. Payments are the only money field the browser can add after creation, so a
+ * tampered client must not be able to store a negative, non-numeric or duplicate payment (which would post
+ * a wrong journal through the automatic accounting side effect).
+ */
+export function validatePurchaseOrder(data: unknown): void {
+  if (!isObj(data)) invalid("purchaseOrder", "The purchase order record must be an object.");
+  const po = data as Partial<PurchaseOrder>;
+
+  nonNegative(po.shippingCost, "shippingCost");
+  nonNegative(po.discount, "discount");
+
+  if (po.payments !== undefined) {
+    if (!Array.isArray(po.payments)) invalid("payments", "payments must be an array.");
+    const ids = new Set<string>();
+    po.payments.forEach((raw, idx) => {
+      if (!isObj(raw)) invalid(`payments[${idx}]`, `payments[${idx}] must be an object.`);
+      const field = (k: string) => `payments[${idx}].${k}`;
+      if (typeof raw.id !== "string" || !raw.id || raw.id.length > 120) invalid(field("id"), "Each payment needs a valid id.");
+      if (ids.has(raw.id as string)) invalid(field("id"), "Payment ids must be unique.");
+      ids.add(raw.id as string);
+      if (typeof raw.amount !== "number" || !Number.isFinite(raw.amount) || raw.amount <= 0) invalid(field("amount"), "Each payment must be more than 0.");
+      if (typeof raw.method !== "string" || !PO_PAYMENT_METHODS.includes(raw.method)) invalid(field("method"), "Unknown payment method.");
+      if (raw.date !== undefined && (typeof raw.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date))) invalid(field("date"), "Payment date must be YYYY-MM-DD.");
+      if (raw.reference !== undefined && (typeof raw.reference !== "string" || raw.reference.length > 120)) invalid(field("reference"), "Payment reference is too long.");
+      if (raw.note !== undefined && (typeof raw.note !== "string" || raw.note.length > 500)) invalid(field("note"), "Payment note is too long.");
+    });
   }
 }
 

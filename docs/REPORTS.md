@@ -140,12 +140,14 @@ returns or product records for these screens.
 - **Purchase Report** keeps the existing rules: draft and cancelled purchase orders are excluded, the
   product filters narrow the lines, and shipping and discount are only added when no product filter is on.
   With **GRN date** only receipts inside the period are listed; with **PO created date** every receipt
-  against a purchase order created in the period is listed.
+  against a purchase order created in the period is listed. Each row also shows the supplier payments
+  recorded on the PO and the amount still due (whole-PO figures, not narrowed by product filters).
 - **Supplier Report** values a supplier's purchases the same way (stock received in the period in GRN
   mode, the purchase-order total otherwise) and adds supplier returns received in the period, valued at
   the product cost of the returned variant. **A role without the products *financial* permission sees a
   return value of 0**, because product cost prices are stripped for them — the same rule the sync API
-  applies.
+  applies. Paid and Due are whole-PO figures for the purchase orders counted in the report, not
+  period-scoped.
 - **Inventory Stock** is a snapshot: available = on hand − reserved, the low-stock band comes from the
   notification settings (reorder point × monitor multiplier) and the alert column comes from the tracked
   notification state.

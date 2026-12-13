@@ -3,7 +3,7 @@
 // ever breaks. A valid record must pass untouched; only clearly-corrupt values are rejected (422).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateOrder, validateProduct } from "./validate";
+import { validateOrder, validateProduct, validatePurchaseOrder } from "./validate";
 
 const is422 = (err: unknown) => {
   const e = err as { status?: number; code?: string };
@@ -109,4 +109,46 @@ test("negative product-level cost/selling/discount price is rejected", () => {
 test("NaN and Infinity are rejected (a JSON round-trip can't produce them, but a forged body can)", () => {
   assert.throws(() => validateProduct(product({ costPrice: Number.NaN })), is422);
   assert.throws(() => validateProduct(product({ sellingPrice: Number.POSITIVE_INFINITY })), is422);
+});
+
+// ── Purchase orders ────────────────────────────────────────────────────────
+
+const purchaseOrder = (over: Record<string, unknown> = {}) => ({
+  id: "po1",
+  poNumber: "PO-3002",
+  supplierId: "s1",
+  status: "approved",
+  poDate: "2026-12-01",
+  items: [{ id: "i1", productId: "p1", productName: "Shoe", variantId: "v1", color: "Black", size: "42", sku: "S1", qtyOrdered: 10, qtyReceived: 0, unitCost: 800 }],
+  shippingCost: 100,
+  discount: 0,
+  receivings: [],
+  payments: [],
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+  ...over,
+});
+
+const payment = (over: Record<string, unknown> = {}) => ({
+  id: "pay1",
+  date: "2026-12-01",
+  amount: 4050,
+  method: "mobile_banking",
+  createdAt: "2026-12-01T00:00:00.000Z",
+  ...over,
+});
+
+test("a valid purchase order and its part payments pass", () => {
+  assert.doesNotThrow(() => validatePurchaseOrder(purchaseOrder()));
+  assert.doesNotThrow(() => validatePurchaseOrder(purchaseOrder({ payments: [payment(), payment({ id: "pay2", method: "cash" })] })));
+});
+
+test("an invalid purchase-order payment is rejected before it can post a journal", () => {
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ payments: [payment({ amount: 0 })] })), is422);
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ payments: [payment({ amount: -1 })] })), is422);
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ payments: [payment({ method: "cheque" })] })), is422);
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ payments: [payment({ date: "01-12-2026" })] })), is422);
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ payments: [payment(), payment()] })), is422);
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ payments: "nope" })), is422);
+  assert.throws(() => validatePurchaseOrder(purchaseOrder({ shippingCost: -1 })), is422);
 });

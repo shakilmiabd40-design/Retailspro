@@ -47,6 +47,8 @@ export default function SupplierReportPage() {
     { key: "received", header: "Received Qty", align: "right", value: (row) => row.receivedQty, total: (rs) => num(sum(rs, (row) => row.receivedQty)) },
     { key: "retq", header: "Return Qty", align: "right", value: (row) => row.returnQty, total: (rs) => num(sum(rs, (row) => row.returnQty)) },
     { key: "retv", header: "Total Returns", align: "right", value: (row) => row.returnValue, cell: (row) => taka(row.returnValue), total: (rs) => taka(sum(rs, (row) => row.returnValue)) },
+    { key: "paid", header: "Paid", align: "right", value: (row) => row.paid, cell: (row) => taka(row.paid), total: (rs) => taka(sum(rs, (row) => row.paid)) },
+    { key: "due", header: "Due", align: "right", value: (row) => row.due, cell: (row) => taka(row.due), total: (rs) => taka(sum(rs, (row) => row.due)) },
     { key: "last", header: "Last Purchase Date", value: (row) => row.lastPurchaseDay ?? "", cell: (row) => (row.lastPurchaseDay ? formatDay(parseDate(row.lastPurchaseDay)) : "—") },
   ];
 
@@ -55,16 +57,18 @@ export default function SupplierReportPage() {
       <ReportHeader title="Supplier Report" description="How much you bought from each supplier, and what went back." meta={`${f.from} to ${f.to}`} />
       <FilterBar state={state} dateTypes={DATE_TYPES} supplier />
       <RuleNote>
-        {f.dateType === "grn" ? "GRN date: purchase value is the cost of stock received in the period." : "PO created date: purchase value is the total of purchase orders created in the period."} Returns are supplier returns received (or raised) in the period, valued at product cost. Draft and cancelled orders are left out. Report days use the Asia/Dhaka business day.
+        {f.dateType === "grn" ? "GRN date: purchase value is the cost of stock received in the period." : "PO created date: purchase value is the total of purchase orders created in the period."} Returns are supplier returns received (or raised) in the period, valued at product cost. Paid and Due are whole-PO figures for the purchase orders counted above, not period-scoped. Draft and cancelled orders are left out. Report days use the Asia/Dhaka business day.
       </RuleNote>
 
       <KpiGrid
-        columns={4}
+        columns={6}
         items={[
           { label: "Total purchase", value: taka(kpis.totalPurchase), tone: "brand" },
           { label: "Received qty", value: num(kpis.receivedQty), tone: "good" },
           { label: "Supplier return qty", value: num(kpis.returnQty), tone: kpis.returnQty ? "warn" : "neutral" },
           { label: "Supplier return value", value: taka(kpis.returnValue) },
+          { label: "Paid to suppliers", value: taka(kpis.totalPaid), tone: "good" },
+          { label: "Outstanding due", value: taka(kpis.totalDue), tone: kpis.totalDue > 0 ? "warn" : "neutral" },
         ]}
       />
 

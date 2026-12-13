@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RowActionsMenu, type RowAction } from "@/components/products/row-actions-menu";
 import { PoStatusBadge } from "@/components/purchase-orders/status-badge";
 import { formatTaka } from "@/lib/products/utils";
-import { canCancelPo, canDeletePo, canEditPo, PO_STATUS_LABELS, poGrandTotal, totalOrderedQty, totalReceivedQty } from "@/lib/purchase-orders/utils";
+import { canCancelPo, canDeletePo, canEditPo, PO_STATUS_LABELS, poDue, poGrandTotal, poPaid, totalOrderedQty, totalReceivedQty } from "@/lib/purchase-orders/utils";
 import type { POStatus, PurchaseOrder } from "@/lib/purchase-orders/types";
 
 const ALL_STATUSES: POStatus[] = ["draft", "approved", "sent", "partially_received", "received", "cancelled"];
@@ -104,7 +104,7 @@ export default function PurchaseOrdersListPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] border-collapse text-left">
+          <table className="w-full min-w-[1020px] border-collapse text-left">
             <thead>
               <tr className="text-[11.5px]" style={{ color: "var(--text-faint)", background: "var(--surface-2)" }}>
                 <th className="px-3 py-3 font-medium">PO No</th>
@@ -113,6 +113,8 @@ export default function PurchaseOrdersListPage() {
                 <th className="px-3 py-3 font-medium">Expected</th>
                 <th className="px-3 py-3 font-medium">Items</th>
                 <th className="px-3 py-3 font-medium">Grand Total</th>
+                <th className="px-3 py-3 text-right font-medium">Paid</th>
+                <th className="px-3 py-3 text-right font-medium">Due</th>
                 <th className="px-3 py-3 font-medium">Status</th>
                 <th className="px-3 py-3 font-medium">Receiving</th>
                 <th className="w-10 px-3 py-3" />
@@ -131,13 +133,15 @@ export default function PurchaseOrdersListPage() {
                   <td className="px-3 py-3 text-[12px]" style={{ color: "var(--text-faint)" }}>{po.expectedDate ? new Date(po.expectedDate).toLocaleDateString() : "—"}</td>
                   <td className="px-3 py-3 text-[12.5px]" style={{ color: "var(--text-muted)" }}>{totalOrderedQty(po)}</td>
                   <td className="px-3 py-3 text-[12.5px] font-medium" style={{ color: "var(--text)" }}>{formatTaka(poGrandTotal(po), 2)}</td>
+                  <td className="px-3 py-3 text-right text-[12.5px] tabular-nums" style={{ color: poPaid(po) > 0 ? "var(--green)" : "var(--text-faint)" }}>{formatTaka(poPaid(po), 2)}</td>
+                  <td className="px-3 py-3 text-right text-[12.5px] font-medium tabular-nums" style={{ color: poDue(po) > 0.009 ? "var(--red)" : "var(--green)" }}>{formatTaka(poDue(po), 2)}</td>
                   <td className="px-3 py-3"><PoStatusBadge status={po.status} /></td>
                   <td className="px-3 py-3 text-[12.5px]" style={{ color: "var(--text-muted)" }}>{totalReceivedQty(po)}/{totalOrderedQty(po)}</td>
                   <td className="px-3 py-3 text-right"><RowActionsMenu actions={rowActionsFor(po)} /></td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={9} className="px-3 py-16 text-center text-[13px]" style={{ color: "var(--text-muted)" }}>No purchase orders found.</td></tr>
+                <tr><td colSpan={11} className="px-3 py-16 text-center text-[13px]" style={{ color: "var(--text-muted)" }}>No purchase orders found.</td></tr>
               )}
             </tbody>
           </table>
