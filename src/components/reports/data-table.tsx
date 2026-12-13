@@ -127,7 +127,7 @@ export function DataTable<T>({ exportName, title, columns, rows, rowKey, pageSiz
               }}
               placeholder="Search rows"
               aria-label={`Search ${title || exportName} rows`}
-              className="w-36 bg-transparent text-[12px] outline-none placeholder:text-[var(--text-faint)]"
+              className="w-24 bg-transparent text-[12px] outline-none placeholder:text-[var(--text-faint)] sm:w-36"
             />
             {search && <button type="button" onClick={() => { setSearch(""); setPage(0); }} aria-label="Clear search" className="focus-ring rounded"><X size={13} /></button>}
           </label>
@@ -191,11 +191,11 @@ export function DataTable<T>({ exportName, title, columns, rows, rowKey, pageSiz
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-[13px]">
+          <table className="w-full border-collapse text-left text-[12px] sm:text-[13px]">
             <thead>
-              <tr className="text-[11.5px]" style={{ color: "var(--text-faint)", background: "var(--surface-2)" }}>
+              <tr className="text-[11px] sm:text-[11.5px]" style={{ color: "var(--text-faint)", background: "var(--surface-2)" }}>
                 {visible.map((c) => (
-                  <th key={c.key} className={`whitespace-nowrap px-4 py-2.5 font-medium ${c.align === "right" ? "text-right" : ""}`}>
+                  <th key={c.key} className={`whitespace-nowrap px-2.5 py-2.5 font-medium sm:px-4 ${c.align === "right" ? "text-right" : ""}`}>
                     <button
                       onClick={() => setSort((s) => (s?.key === c.key ? (s.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 }))}
                       className="focus-ring inline-flex items-center gap-1 rounded"
@@ -212,7 +212,7 @@ export function DataTable<T>({ exportName, title, columns, rows, rowKey, pageSiz
               {pageRows.map((row, i) => (
                 <tr key={rowKey(row, safePage * pageSize + i)} className="border-t align-top" style={{ borderColor: "var(--border-soft)" }}>
                   {visible.map((c) => (
-                    <td key={c.key} className={`px-4 py-2.5 ${c.align === "right" ? "text-right tabular-nums" : ""}`} style={{ color: "var(--text)" }}>
+                    <td key={c.key} className={`px-2.5 py-2.5 sm:px-4 ${c.align === "right" ? "text-right tabular-nums" : ""}`} style={{ color: "var(--text)" }}>
                       {c.cell ? c.cell(row) : (c.value(row) ?? "—")}
                     </td>
                   ))}
@@ -223,7 +223,7 @@ export function DataTable<T>({ exportName, title, columns, rows, rowKey, pageSiz
               <tfoot>
                 <tr className="border-t-2 text-[12.5px] font-semibold" style={{ borderColor: "var(--border)", background: "var(--surface-2)" }}>
                   {visible.map((c, i) => (
-                    <td key={c.key} className={`px-4 py-2.5 ${c.align === "right" ? "text-right tabular-nums" : ""}`} style={{ color: "var(--text)" }}>
+                    <td key={c.key} className={`px-2.5 py-2.5 sm:px-4 ${c.align === "right" ? "text-right tabular-nums" : ""}`} style={{ color: "var(--text)" }}>
                       {c.total ? c.total(sorted) : i === 0 ? "Total (all pages)" : ""}
                     </td>
                   ))}
@@ -232,6 +232,12 @@ export function DataTable<T>({ exportName, title, columns, rows, rowKey, pageSiz
             )}
           </table>
         </div>
+      )}
+
+      {rows.length > 0 && (
+        <p className="no-print px-4 pb-2 text-[11px] sm:hidden" style={{ color: "var(--text-faint)" }}>
+          Swipe the table sideways to see every column — or use Columns to hide some.
+        </p>
       )}
 
       {pageCount > 1 && (

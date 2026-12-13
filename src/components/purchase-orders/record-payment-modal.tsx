@@ -39,14 +39,18 @@ export function RecordPaymentModal({ po, onClose }: { po: PurchaseOrder; onClose
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(15,23,42,0.45)" }}>
-      <div className="card w-full max-w-md space-y-3 p-5" role="dialog" aria-label="Record supplier payment">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ background: "rgba(15,23,42,0.45)" }}>
+      <div
+        className="card max-h-[calc(100dvh-1.5rem)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5"
+        role="dialog"
+        aria-label="Record supplier payment"
+      >
         <div>
           <h2 className="text-[15px] font-semibold" style={{ color: "var(--text)" }}>Record supplier payment</h2>
           <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>PO #{po.poNumber}</p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 rounded-xl p-3 text-[12px]" style={{ background: "var(--surface-2)" }}>
+        <div className="grid grid-cols-3 gap-2 rounded-xl p-3 text-[11px] sm:text-[12px]" style={{ background: "var(--surface-2)" }}>
           <div>
             <p style={{ color: "var(--text-faint)" }}>Total</p>
             <p className="font-semibold tabular-nums" style={{ color: "var(--text)" }}>{formatTaka(total, 2)}</p>
@@ -95,9 +99,9 @@ export function RecordPaymentModal({ po, onClose }: { po: PurchaseOrder; onClose
           <p className="text-[11.5px]" style={{ color: "var(--text-faint)" }}>This PO is already fully paid.</p>
         )}
 
-        <div className="flex justify-end gap-2 pt-1">
-          <GhostButton onClick={onClose}>Cancel</GhostButton>
-          <PrimaryButton onClick={submit}>Record payment</PrimaryButton>
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <GhostButton onClick={onClose} className="justify-center">Cancel</GhostButton>
+          <PrimaryButton onClick={submit} className="justify-center">Record payment</PrimaryButton>
         </div>
       </div>
     </div>

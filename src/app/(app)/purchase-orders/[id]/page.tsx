@@ -89,7 +89,7 @@ export default function PurchaseOrderDetailsPage() {
             {po.expectedDate && ` · Expected ${new Date(po.expectedDate).toLocaleDateString()}`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 [&>*]:justify-center sm:flex sm:w-auto sm:flex-wrap">
           {po.status === "draft" && canMoveTo("approved") && (
             <button onClick={() => { approvePo(po.id); showToast("PO approved"); }} className="focus-ring flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-white" style={{ background: "var(--brand)" }}>
               <CheckCircle2 size={14} />
@@ -141,7 +141,33 @@ export default function PurchaseOrderDetailsPage() {
 
       <div className="card p-5">
         <p className="mb-3 text-[14px] font-semibold" style={{ color: "var(--text)" }}>Items</p>
-        <div className="overflow-x-auto rounded-xl border" style={{ borderColor: "var(--border)" }}>
+
+        {/* Phones: stacked lines, so nothing needs sideways scrolling. */}
+        <div className="space-y-2 sm:hidden">
+          {po.items.map((i) => (
+            <div key={i.id} className="rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+              <p className="text-[13px] font-medium" style={{ color: "var(--text)" }}>{i.productName}</p>
+              <p className="text-[11.5px]" style={{ color: "var(--text-muted)" }}>{i.color} / {i.size}</p>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-[11.5px]">
+                <div>
+                  <p style={{ color: "var(--text-faint)" }}>Ordered</p>
+                  <p className="font-medium" style={{ color: "var(--text)" }}>{i.qtyOrdered}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--text-faint)" }}>Received</p>
+                  <p className="font-medium" style={{ color: i.qtyReceived >= i.qtyOrdered ? "var(--green)" : "var(--brand)" }}>{i.qtyReceived}</p>
+                </div>
+                <div className="text-right">
+                  <p style={{ color: "var(--text-faint)" }}>Line total</p>
+                  <p className="font-medium tabular-nums" style={{ color: "var(--text)" }}>{formatTaka(i.qtyOrdered * i.unitCost, 2)}</p>
+                </div>
+              </div>
+              <p className="mt-1 text-[11px] tabular-nums" style={{ color: "var(--text-faint)" }}>{formatTaka(i.unitCost, 2)} each</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden overflow-x-auto rounded-xl border sm:block" style={{ borderColor: "var(--border)" }}>
           <table className="w-full min-w-[620px] border-collapse text-left text-[12.5px]">
             <thead>
               <tr style={{ background: "var(--surface-2)", color: "var(--text-faint)" }}>
@@ -215,7 +241,30 @@ export default function PurchaseOrderDetailsPage() {
         {poPayments(po).length === 0 ? (
           <p className="px-5 pb-5 text-[12.5px]" style={{ color: "var(--text-muted)" }}>No payments recorded yet. Due {formatTaka(poDue(po), 2)}.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Phones: payment cards; the table appears from 640px up. */}
+            <div className="divide-y border-t sm:hidden" style={{ borderColor: "var(--border-soft)" }}>
+              {[...poPayments(po)].reverse().map((payment) => (
+                <div key={payment.id} className="flex items-start justify-between gap-2 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold tabular-nums" style={{ color: "var(--text)" }}>{formatTaka(payment.amount, 2)}</p>
+                    <p className="text-[11.5px]" style={{ color: "var(--text-muted)" }}>
+                      {payment.date} · {PO_PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                    </p>
+                    {(payment.reference || payment.note) && (
+                      <p className="mt-0.5 break-words text-[11.5px]" style={{ color: "var(--text-faint)" }}>
+                        {payment.reference}{payment.reference && payment.note ? " · " : ""}{payment.note}
+                      </p>
+                    )}
+                  </div>
+                  <button onClick={() => setPaymentToDelete(payment)} aria-label="Delete payment" title="Delete payment" className="focus-ring shrink-0 rounded-md p-1.5" style={{ color: "var(--red)" }}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[620px] border-collapse text-left text-[12.5px]">
               <thead>
                 <tr style={{ background: "var(--surface-2)", color: "var(--text-faint)" }}>
@@ -245,7 +294,8 @@ export default function PurchaseOrderDetailsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 

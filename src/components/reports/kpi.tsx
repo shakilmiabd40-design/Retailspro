@@ -22,11 +22,11 @@ export function KpiGrid({ items, columns = 4 }: { items: KpiItem[]; columns?: 3 
   return (
     <div className={`grid gap-3 ${cols}`}>
       {items.map((k) => (
-        <div key={k.label} className="card p-4">
-          <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>
+        <div key={k.label} className="card min-w-0 p-3.5 sm:p-4">
+          <p className="text-[11.5px] sm:text-[12px]" style={{ color: "var(--text-muted)" }}>
             {k.label}
           </p>
-          <p className="mt-1 text-[20px] font-semibold tabular-nums" style={{ color: TONE_COLOR[k.tone ?? "neutral"] }}>
+          <p className="mt-1 break-words text-[17px] font-semibold leading-tight tabular-nums sm:text-[20px]" style={{ color: TONE_COLOR[k.tone ?? "neutral"] }}>
             {k.value}
           </p>
           {k.sub && (

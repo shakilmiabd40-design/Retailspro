@@ -103,7 +103,51 @@ export default function PurchaseOrdersListPage() {
       </div>
 
       <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Phones and small tablets: one card per PO — an 11-column table is unreadable at 375px. */}
+        <div className="divide-y lg:hidden" style={{ borderColor: "var(--border-soft)" }}>
+          {filtered.map((po) => (
+            <div key={po.id} className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <Link href={`/purchase-orders/${po.id}`} className="text-[13.5px] font-semibold hover:underline" style={{ color: "var(--text)" }}>
+                    #{po.poNumber}
+                  </Link>
+                  <p className="truncate text-[12px]" style={{ color: "var(--text-muted)" }}>{supplierName(po.supplierId)}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <PoStatusBadge status={po.status} />
+                  <RowActionsMenu actions={rowActionsFor(po)} />
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-3 gap-2 text-[12px]">
+                <div>
+                  <p style={{ color: "var(--text-faint)" }}>Total</p>
+                  <p className="font-medium tabular-nums" style={{ color: "var(--text)" }}>{formatTaka(poGrandTotal(po), 2)}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--text-faint)" }}>Paid</p>
+                  <p className="tabular-nums" style={{ color: poPaid(po) > 0 ? "var(--green)" : "var(--text-faint)" }}>{formatTaka(poPaid(po), 2)}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--text-faint)" }}>Due</p>
+                  <p className="font-medium tabular-nums" style={{ color: poDue(po) > 0.009 ? "var(--red)" : "var(--green)" }}>{formatTaka(poDue(po), 2)}</p>
+                </div>
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]" style={{ color: "var(--text-faint)" }}>
+                <span>Created {new Date(po.createdAt).toLocaleDateString()}</span>
+                {po.expectedDate && <span>Expected {new Date(po.expectedDate).toLocaleDateString()}</span>}
+                <span>Received {totalReceivedQty(po)}/{totalOrderedQty(po)}</span>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <p className="px-4 py-12 text-center text-[13px]" style={{ color: "var(--text-muted)" }}>No purchase orders found.</p>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[1020px] border-collapse text-left">
             <thead>
               <tr className="text-[11.5px]" style={{ color: "var(--text-faint)", background: "var(--surface-2)" }}>

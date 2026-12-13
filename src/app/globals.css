@@ -96,6 +96,17 @@ body {
      catches any stray element that slips through and turns it into local scroll instead of a page-wide
      horizontal scrollbar. */
   overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* iPhone Safari zooms the page when a focused field is smaller than 16px, which makes every form feel
+   broken on a phone. Keep fields at 16px on small screens; the desktop sizing is unchanged. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 body {

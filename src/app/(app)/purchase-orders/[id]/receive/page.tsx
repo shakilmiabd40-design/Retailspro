@@ -154,7 +154,7 @@ export default function ReceiveStockPage() {
           </label>
         </div>
 
-        <div className="flex justify-end gap-2 border-t p-4" style={{ borderColor: "var(--border)" }}>
+        <div className="flex flex-col-reverse gap-2 border-t p-4 sm:flex-row sm:justify-end" style={{ borderColor: "var(--border)" }}>
           <button onClick={() => submit(false)} className="focus-ring rounded-xl border px-4 py-2 text-[13px] font-medium" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
             Save as Partial Receive
           </button>
